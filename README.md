@@ -25,6 +25,8 @@ Sayt: https://quvonchbek99.github.io/davomat/ · Backend: Google Apps Script "Da
 
 - **☰ Asosiy menyu va Excel'dagidek fan jurnali (18.11.2026).** Yuqori chapdagi ☰: barcha bo'limlar, guruhlar bo'yicha fanlar (bosilsa jurnal ochiladi), fan qo'shish / Excel yuklash, Telegram, yangilash, chiqish. «Guruhlar» bo'limida fanlar ham ko'rinadi. Fan jurnalida: surib yoki Shift+strelka bilan belgilash, sana/ism bosilsa butun ustun/qator, bir nechta katakka bitta qiymat yozish, Ctrl+C / Ctrl+X / Ctrl+V (Excel'dan sarlavhali jadval ism va sana bo'yicha joylanadi), Delete, Ctrl+Z, Ctrl+D (pastga to'ldirish), Ctrl+A, «📋 Jadvalni nusxalash», «⬆ Excel'dan yangilash» (fayldagi baholar ism va sana bo'yicha qo'shiladi).
 
+- **🎨 Dizayn va qotib qolgan tugmalar (22.11.2026).** Pastki menyu sahifa oxiridagi tugmalarni yopib qo'yardi (masalan, «Haftalik jadvalni tahrirlash», «Boshqa guruh» tugmalari, Guruhlar va Natijalar oxiridagi kartalar) — endi sahifa oxirigacha aylantirib bosish mumkin. Server javob bermasa tugmalar abadiy kutib qolmaydi: 60 soniyadan keyin xato chiqadi; saqlanayotgan tugmada aylanuvchi belgi ko'rinadi. Sana maydonini istalgan joyidan bosganda kalendar ochiladi. Ko'rinish: pastki menyuda faol bo'lim belgisi, tugma va kartalarga bosish/ustiga kelish effektlari, guruh kartalarida davomat chizig'i bir qatorda, bugungi darslarda holat rangi (sariq — kutilmoqda, yashil — belgilangan), tungi rejimda to'g'ri ranglar, ingichka scroll chiziqlari.
+
 ### Apps Script'ni yangilash (yetakchi/izoh, o'quvchi qo'shish, o'tkazish va o'chirish uchun shart)
 Apps Script'ga `qoshimcha.gs` joylangan va `doPost` ga `qoshimcha_(a, req)` chaqiruvi kiritilgan (nusxasi: `apps-script/qoshimcha.gs`). Kod o'zgarsa: **Deploy → Manage deployments → New version**.
 

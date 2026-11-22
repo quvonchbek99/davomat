@@ -274,15 +274,15 @@ function fanOpen(id) {
     sec.innerHTML = `<div class="atthead"><div class="topin">
         <button class="iconbtn" id="fanBack" aria-label="Orqaga"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
         <div style="min-width:0"><div class="atttitle" id="fanTitle"></div><div class="attsub" id="fanSub"></div></div><div class="sp"></div>
-        <button class="btn btn-ghost" id="fanXls" style="background:#e3f7e9;color:#1e7e34;padding:9px 12px;font-size:13px;white-space:nowrap;flex-shrink:0">⬇ Excel</button>
+        <button class="btn btn-ghost btn-sm t-grn" id="fanXls">⬇ Excel</button>
       </div></div>
       <div class="wrap" id="fanBody" style="padding-top:12px"></div>
-      <div class="foot hide" id="fanFoot"><div class="footin"><div class="cnt"><span style="background:#fff1d6;color:#b45309">Saqlanmagan o'zgarishlar</span></div>
+      <div class="foot hide" id="fanFoot"><div class="footin"><div class="cnt"><span class="t-amb">Saqlanmagan o'zgarishlar</span></div>
         <button class="btn" id="fanUndo" style="background:var(--bg);padding:13px 14px">Bekor</button><button class="btn btn-pri" id="fanSaveB">Saqlash</button></div></div>`;
     document.body.appendChild(sec);
     $('#fanBack').onclick = () => { if (fanDirty && !confirm("Saqlanmagan o'zgarishlar yo'qolsinmi?")) return; fanClose(); };
     $('#fanUndo').onclick = () => { if (!confirm("O'zgarishlar bekor qilinsinmi?")) return; fanOpen(fanCur.id); };
-    $('#fanSaveB').onclick = async () => { $('#fanSaveB').disabled = true; await fanSave(fanCur); $('#fanSaveB').disabled = false; fanDirty = false; fanDraw(); };
+    $('#fanSaveB').onclick = async () => { const b = $('#fanSaveB'); busy(b, true); try { await fanSave(fanCur); fanDirty = false; fanDraw(); } catch (e) { toast(e.message, 3500); } finally { busy(b, false); } };
     $('#fanXls').onclick = () => fanXls(fanCur);
   }
   sec.classList.remove('hide'); document.body.style.overflow = 'hidden'; sec.scrollTop = 0;
