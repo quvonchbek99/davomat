@@ -94,7 +94,26 @@ async function renderFan() {
   const box = $('#v-fan');
   const draw = () => {
     const list = fanAll().sort((a, b) => a.guruh.localeCompare(b.guruh) || a.nomi.localeCompare(b.nomi));
-    const groups = [...new Set(list.map(f => f.guruh))];
+    // «Boshqa o'qituvchilar» majmuasi: Narimon ustoz fanlari va Sartarosh (09-26) fanlari alohida turadi
+    const isNarimon = f => /^narimon/i.test(String(f.nomi).trim());
+    const isSartarosh = f => String(f.guruh).trim() === '09-26';
+    const maxsus = [
+      { nom: 'Narimon ustoz', fanlar: list.filter(isNarimon), guruhKorsat: true },
+      { nom: 'Sartarosh (09-26)', fanlar: list.filter(f => isSartarosh(f) && !isNarimon(f)), guruhKorsat: false },
+    ].filter(m => m.fanlar.length);
+    const oddiy = list.filter(f => !isNarimon(f) && !isSartarosh(f));
+    const groups = [...new Set(oddiy.map(f => f.guruh))];
+    const card = (f, guruhKorsat) => {
+      const st = fanStat(f);
+      const nom = guruhKorsat ? String(f.nomi).replace(/^narimon\s*ustoz\s*[·:\-–]?\s*/i, '') : f.nomi;
+      return `<button class="gcard" data-fan="${esc(f.id)}">${guruhKorsat ? `<div class="small" style="font-weight:800;color:var(--pri,#6d4aff)">${esc(f.guruh)} guruh</div>` : ''}<div class="nm" style="color:var(--ink);font-weight:800;font-size:15px;min-height:0">${esc(nom)}</div>
+          <div class="small" style="margin-top:6px">${f.sanalar.length} dars · ${f.oquvchilar.length} o'quvchi</div>
+          <div class="kv"><span>Baho <b>${st.baho}</b></span><span>O'rt. <b>${st.ortacha ?? '—'}</b></span><span>NB <b>${st.nb}</b></span></div>
+          ${f.unsynced && FAN_SRV ? `<div class="small" style="color:var(--late);font-weight:700;margin-top:4px">⏳ Sheets'ga yuborilmagan</div>` : ''}</button>`;
+    };
+    const maxsusHtml = maxsus.length ? `<h2 class="sec">Boshqa o'qituvchilar</h2>` + maxsus.map(m =>
+      `<div class="fnh" style="margin-top:6px"><b>${esc(m.nom)}</b><span class="small">${m.fanlar.length} ta fan</span></div><div class="grid" style="margin-bottom:14px">` +
+      m.fanlar.map(f => card(f, m.guruhKorsat)).join('') + '</div>').join('') : '';
     const note = FAN_SRV === false ? `<div class="fnnote">⚠ Fanlar hozircha <b>faqat shu qurilmada</b> saqlanadi. Boshqa qurilmada ham ko'rinishi uchun Apps Script'ga <code>apps-script/qoshimcha.gs</code> ning yangi nusxasini joylab, <b>Deploy → New version</b> qiling.</div>` : '';
     box.innerHTML = `<div class="fntop"><h2 class="sec" style="margin:0;flex:1">Fanlar</h2>
       <button class="btn btn-ghost fnb" id="fanUp">⬆ Excel yuklash</button>
@@ -102,13 +121,7 @@ async function renderFan() {
       <input type="file" id="fanFile" accept=".xlsx,.xls,.xlsm,.ods,.csv" hidden></div>
       <div class="small" style="margin:4px 0 12px">Excel faylning har bir varag'i alohida fan bo'ladi: 1-qatorda «09-26 Sartarosh · Fan nomi …», keyin <b>№ · F.I.Sh. · sanalar</b> sarlavhasi va o'quvchilar. Katakda: <b>2–5</b>, <b>NB</b>, <b>S</b>, <b>+</b>.</div>
       ${note}` +
-      (list.length ? groups.map(g => `<h2 class="sec">${esc(g)} guruh</h2><div class="grid">` + list.filter(f => f.guruh === g).map(f => {
-        const st = fanStat(f);
-        return `<button class="gcard" data-fan="${esc(f.id)}"><div class="nm" style="color:var(--ink);font-weight:800;font-size:15px;min-height:0">${esc(f.nomi)}</div>
-          <div class="small" style="margin-top:6px">${f.sanalar.length} dars · ${f.oquvchilar.length} o'quvchi</div>
-          <div class="kv"><span>Baho <b>${st.baho}</b></span><span>O'rt. <b>${st.ortacha ?? '—'}</b></span><span>NB <b>${st.nb}</b></span></div>
-          ${f.unsynced && FAN_SRV ? `<div class="small" style="color:var(--late);font-weight:700;margin-top:4px">⏳ Sheets'ga yuborilmagan</div>` : ''}</button>`;
-      }).join('') + '</div>').join('')
+      (list.length ? maxsusHtml + groups.map(g => `<h2 class="sec">${esc(g)} guruh</h2><div class="grid">` + oddiy.filter(f => f.guruh === g).map(f => card(f, false)).join('') + '</div>').join('')
         : `<div class="empty"><b>Hali fan yo'q</b>Excel faylni yuklang yoki «Fan qo'shish» ni bosing</div>`);
     $('#fanUp').onclick = () => $('#fanFile').click();
     $('#fanFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) fanReadFile(f); };
