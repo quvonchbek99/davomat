@@ -5,7 +5,7 @@
  *    moveStudent   — o'quvchini boshqa guruhga o'tkazish (yangi guruhga qo'shiladi, eskisidan o'chiriladi)
  *    getMeta / saveMeta — yetakchi/sardor va izohlar
  *    getFanlar / saveFan / delFan — qo'shimcha fanlar va ularning baho jurnali («Fanlar» varag'i, 18.11.2026)
- *  Apps Script loyihasida "qoshimcha.gs" fayli sifatida turadi (17.10.2026 da joylangan, 05.11.2026 yangilangan).
+ *  Apps Script loyihasida "qoshimcha.gs" fayli sifatida turadi (17.10.2026 da joylangan, 05.11.2026 va 22.11.2026 yangilangan).
  *  Code.gs → doPost ichida, tokenTekshir_ dan keyin:
  *      const q = qoshimcha_(a, req); if (q) return javob_(q);
  *  Sizdagi yordamchilar ishlatiladi: guruhVaraq_, sarlavhaQator_, oquvchilar_, formulalar_, master_, gid_
@@ -179,8 +179,8 @@ function fanVaraq_() {
   return sh;
 }
 function fanlarOl_() {
-  const v = fanVaraq_().getDataRange().getValues(), out = [];
-  for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ id: String(v[i][0]), guruh: String(v[i][1]), fan: String(v[i][2]), data: String(v[i][3] || '') });
+  const v = fanVaraq_().getDataRange().getDisplayValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ id: String(v[i][0]), guruh: String(v[i][0]).split('|')[0], fan: String(v[i][2]), data: String(v[i][3] || '') });
   return { fanlar: out };
 }
 function fanSaqla0_(req) {
@@ -189,8 +189,11 @@ function fanSaqla0_(req) {
   if (data.length > 49000) throw new Error("Fan juda katta (Sheets katagiga sig'maydi)");
   const sh = fanVaraq_(), v = sh.getDataRange().getValues();
   const vals = [[id, String(req.guruh || ''), String(req.fan || ''), data, new Date()]];
-  for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) { sh.getRange(i + 1, 1, 1, 5).setValues(vals); return { ok: true }; }
-  sh.appendRow(vals[0]);
+  let row = -1;
+  for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) { row = i + 1; break; }
+  if (row < 0) row = Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(row, 1, 1, 3).setNumberFormat('@');   // «09-26» sanaga aylanib ketmasin
+  sh.getRange(row, 1, 1, 5).setValues(vals);
   return { ok: true };
 }
 function fanOchir0_(req) {
