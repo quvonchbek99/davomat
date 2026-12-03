@@ -959,8 +959,8 @@ async function openAtt(g, date) {
       if (!draftShown) { draftShown = true; toast("Saqlanmagan qoralama tiklandi — tekshirib «Saqlash»ni bosing", 3500); }
     }
     // Guruh rahbari guruhi (05-25): avtomatik hammasi "+"
-    if (KUNLIK[g] && !pend && !draft && att.oquvchilar.every(o => !o.s)) { att.oquvchilar.forEach(o => o.s = '+'); att.dirty = true; }
-    if (KUNLIK[g]) { const qf = LS.get('qf|' + g + '|' + date, {}); att.oquvchilar.forEach(o => { const v = qf[o.r] || {}; o.q = !!v.q; o.f = !!v.f; }); }
+    if (KUNLIK[g] && !amaliyotKuni(date) && !pend && !draft && att.oquvchilar.every(o => !o.s)) { att.oquvchilar.forEach(o => o.s = '+'); att.dirty = true; }
+    if (KUNLIK[g]) { const qf = LS.get('qf|' + g + '|' + date, {}); att.oquvchilar.forEach(o => { const v = qf[o.r] || {}; o.q = !!v.q; o.f = !!v.f; o.ph = !!v.ph; }); }
     setFoto(keepFoto);
     drawAtt();
   };
@@ -1015,7 +1015,7 @@ function drawAtt() {
         <div class="seg">${[['+', '+'], ['-', '−'], ['s', 'S'], ['k', 'K']].map(([v, t]) => `<button data-s="${v}" class="${o.s === v ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="grades">${[2, 3, 4, 5].map(b => `<button data-b="${b}" class="${Number(o.b) === b ? 'on' : ''}" ${o.s === '-' || o.s === 's' ? 'disabled style="opacity:.35"' : ''}>${b}</button>`).join('')}</div>
         <button class="dbtn ${o.d ? 'on' : ''}" data-d ${canD ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>${o.d ? '<path d="M3 3l18 18" stroke-width="2.4"/>' : ''}</svg>Daftar yo'q</button>
-        ${KUNLIK[att.guruh] ? (amaliyotKuni(att.sana) ? `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>📷 Foto yo'q</button>` : `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>👕 Forma yo'q</button><button class="dbtn qf ${o.q ? 'on' : ''}" data-q ${canD ? '' : 'disabled'}>✏️ O'quv quroli yo'q</button>`) : ''}
+        ${KUNLIK[att.guruh] ? (amaliyotKuni(att.sana) ? `<button class="dbtn qf ${o.f ? 'on' : ''}" data-ph ${o.busy ? 'disabled' : ''} style="${o.ph ? 'background:var(--grn-soft);color:var(--grn)' : ''}">${o.busy ? '⏳ Aniqlanmoqda…' : o.ph ? '✅ Odam aniqlandi' : o.f ? '❌ Odam yo\'q — qayta' : '📷 Foto yuklash'}</button>` : `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>👕 Forma yo'q</button><button class="dbtn qf ${o.q ? 'on' : ''}" data-q ${canD ? '' : 'disabled'}>✏️ O'quv quroli yo'q</button>`) : ''}
       </div></div>`;
   }).join('');
   counts();
@@ -1025,6 +1025,7 @@ $('#stuList').addEventListener('click', e => {
   const o = att.oquvchilar[+card.dataset.i];
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.m !== undefined) return openMeta(o);
+  if (b.dataset.ph !== undefined) { amTarget = o; $('#amInp').value = ''; $('#amInp').click(); return; }
   if (b.dataset.s !== undefined) {
     o.s = o.s === b.dataset.s ? '' : b.dataset.s;
     if (o.s === '-' || o.s === 's') { o.b = ''; o.d = false; }
@@ -1039,7 +1040,7 @@ $('#stuList').addEventListener('click', e => {
   } else if (b.dataset.q !== undefined) {
     o.q = !o.q; if (!o.s) o.s = '+';
   }
-  if (o.s === '-' || o.s === 's' || o.s === '') { o.f = false; o.q = false; }
+  if (o.s === '-' || o.s === 's' || o.s === '') { o.f = false; o.q = false; o.ph = false; }
   saveQF();
   att.dirty = true; att.touched = true;
   saveDraft();
@@ -1429,6 +1430,52 @@ const KUNLIK = new Proxy({}, { get: (_, g) => { const m = /^05-25(?:\s+(I{1,3}))
 // Davomat '05-25 III' guruhiga yoziladi; «📷 Foto yo'q» belgisi — o'quvchi amaliyot joyidan foto yubormagan (foto nazorat).
 const AMALIYOT = { from: '2026-12-01', kunlar: [1, 2, 3] };
 const amaliyotKuni = date => !!date && date >= AMALIYOT.from && AMALIYOT.kunlar.includes(parseD(date).getDay()) && !damKuni(date);
+/* ---------- AMALIYOT: foto orqali odamni avtomatik aniqlash (TensorFlow.js COCO-SSD, brauzerda) ---------- */
+let amTarget = null, amLoading = null;
+(() => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'amInp'; i.className = 'hide'; document.body.appendChild(i); })();
+function amLoad() {
+  if (amLoading) return amLoading;
+  const ld = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('Aniqlash modeli yuklanmadi (internet kerak)')); document.head.appendChild(el); });
+  amLoading = (async () => {
+    await ld('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    await ld('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    return cocoSsd.load({ base: 'lite_mobilenet_v2' });
+  })().catch(e => { amLoading = null; throw e; });
+  return amLoading;
+}
+async function amDetect(file) {
+  const model = await amLoad();
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  const r = await model.detect(cv, 10, 0.5);
+  return r.filter(x => x.class === 'person');
+}
+// Google Sheets'ga darhol yozish (oyna ochiq qoladi)
+function amAutoSave() {
+  if (!att) return;
+  saveQF();
+  const job = { id: Date.now(), group: att.guruh, date: att.sana, marks: att.oquvchilar.map(o => ({ r: o.r, s: o.s, b: o.b, d: o.d })) };
+  addPending(job);
+  LS.set('les|' + att.guruh + '|' + att.sana, att.oquvchilar.map(o => ({ r: o.r, n: o.n, name: o.name, s: o.s, b: o.b, d: o.d })));
+  att.dirty = false; LS.del('draft|' + att.guruh + '|' + att.sana); LS.del('overview');
+  flushPending();
+}
+$('#amInp').onchange = async e => {
+  const f = e.target.files[0], o = amTarget; amTarget = null;
+  if (!f || !o || !att) return;
+  const nm = o.name.split(' ').slice(0, 2).join(' ');
+  o.busy = true; drawAtt();
+  try {
+    const P = await amDetect(f);
+    o.busy = false;
+    if (!att) return;
+    if (P.length) { o.ph = true; o.f = false; if (o.s !== 'k') o.s = '+'; toast(nm + ' — odam aniqlandi ✓ davomat: keldi', 2500); }
+    else { o.ph = false; o.f = true; toast(nm + ' — rasmda odam topilmadi ✗ (qayta yuklang)', 3500); }
+    att.touched = true; amAutoSave(); drawAtt();
+  } catch (err) { o.busy = false; if (att) drawAtt(); toast(err.message || 'Aniqlashda xato', 3500); }
+};
 function tgCfg() { return LS.get('tg', { token: '', chat: '' }); }
 $('#tgBtn').onclick = async () => {
   const c = tgCfg();
@@ -1453,7 +1500,7 @@ $('#tgBtn').onclick = async () => {
 };
 $('#tgSend').onclick = () => { if (att) tgYubor(att.guruh, att.sana, att.oquvchilar.map(o => Object.assign({}, o)), att.foto); };
 // Forma / o'quv quroli belgilari shu qurilmada saqlanadi (guruh|sana bo'yicha)
-function saveQF() { if (!att || !KUNLIK[att.guruh]) return; const qf = {}; att.oquvchilar.forEach(o => { if (o.f || o.q) qf[o.r] = { f: !!o.f, q: !!o.q }; }); LS.set('qf|' + att.guruh + '|' + att.sana, qf); }
+function saveQF() { if (!att || !KUNLIK[att.guruh]) return; const qf = {}; att.oquvchilar.forEach(o => { if (o.f || o.q || o.ph) qf[o.r] = { f: !!o.f, q: !!o.q, ph: !!o.ph }; }); LS.set('qf|' + att.guruh + '|' + att.sana, qf); }
 // Guruh rasmi (1 ta) — davomat bilan birga yuboriladi
 function setFoto(f) { if (att) att.foto = f || null; const b = $('#fotoBtn'); b.classList.toggle('on', !!f); b.textContent = f ? '📷 Rasm qo\'shildi ✓' : '📷 Guruh rasmi'; }
 $('#fotoBtn').onclick = () => { if (att && att.foto && confirm('Rasm olib tashlansinmi?')) { setFoto(null); return; } $('#fotoInp').value = ''; $('#fotoInp').click(); };
@@ -1462,8 +1509,8 @@ $('#fotoInp').onchange = e => { const f = e.target.files[0]; if (f) { setFoto(f)
 function tgRasm(g, date, list) {
   const kel = list.filter(o => o.s === '+' || o.s === 'k'), yoq = list.filter(o => o.s === '-'), sab = list.filter(o => o.s === 's'), kech = list.filter(o => o.s === 'k');
   const nm = o => o.name.split(' ').slice(0, 2).join(' ');
-  const forma = list.filter(o => o.f && (o.s === '+' || o.s === 'k')), qurol = list.filter(o => o.q && (o.s === '+' || o.s === 'k'));
   const AM = amaliyotKuni(date), PARA = AM ? 'Amaliyot' : KUNLIK[g].para;
+  const forma = list.filter(o => (AM ? !o.ph : o.f) && (o.s === '+' || o.s === 'k')), qurol = list.filter(o => o.q && (o.s === '+' || o.s === 'k'));
   const RH = 58, T0 = 500;
   const W = 1080, H = T0 + list.length * RH + 70;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -1492,13 +1539,14 @@ function tgRasm(g, date, list) {
     x.fillStyle = i % 2 ? '#f4f6fb' : '#fff'; x.fillRect(30, y - 10, W - 60, RH);
     const cy = y + RH / 2 - 10;
     x.fillStyle = '#5b6275'; F(0, 26); x.fillText(String(o.n || i + 1), C.n, cy + 9);
-    const qizil = o.s === 'k' || (here && o.f);
+    const noF = AM ? !o.ph : o.f;
+    const qizil = o.s === 'k' || (here && noF);
     x.fillStyle = qizil ? '#e53935' : here ? '#151827' : st[1]; F(qizil ? 1 : 0, 30); x.fillText(nm(o).slice(0, 30), C.nm, cy + 10);
     x.fillStyle = st[2]; x.beginPath(); x.roundRect(C.st - 10, cy - 20, 160, 40, 20); x.fill();
     x.fillStyle = st[1]; F(1, 24); x.textAlign = 'center'; x.fillText(st[0], C.st + 70, cy + 8);
     F(1, 30);
     if (here) {
-      x.fillStyle = o.f ? '#e53935' : '#2e7d32'; x.fillText(o.f ? '✗' : '✓', C.f, cy + 10);
+      x.fillStyle = noF ? '#e53935' : '#2e7d32'; x.fillText(noF ? '✗' : '✓', C.f, cy + 10);
       if (!AM) { x.fillStyle = o.q ? '#e53935' : '#2e7d32'; x.fillText(o.q ? '✗' : '✓', C.q, cy + 10); }
     } else { x.fillStyle = '#b0b5c3'; x.fillText('—', C.f, cy + 10); if (!AM) x.fillText('—', C.q, cy + 10); }
     x.textAlign = 'left';
@@ -1715,7 +1763,7 @@ function p3Merge(g, date, base) {
   if (pend) pend.marks.forEach(m => { const o = list.find(x => x.r === m.r); if (o) Object.assign(o, { s: m.s || '', b: m.b, d: m.d }); });
   const draft = LS.get('draft|' + g + '|' + date, null);
   if (draft) list.forEach(o => { const m = draft[o.r]; if (m) Object.assign(o, { s: m.s || '', b: m.b || '', d: !!m.d }); });
-  const qf = LS.get('qf|' + g + '|' + date, {}); list.forEach(o => { const v = qf[o.r] || {}; o.q = !!v.q; o.f = !!v.f; });
+  const qf = LS.get('qf|' + g + '|' + date, {}); list.forEach(o => { const v = qf[o.r] || {}; o.q = !!v.q; o.f = !!v.f; o.ph = !!v.ph; });
   return list;
 }
 async function p3Data(date) {
