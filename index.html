@@ -842,8 +842,11 @@ function lessonsFor(date) {
   const tugash = {};   // 1-semestr soati tugagan guruhlar: hafta = 'end:YYYY-MM-DD'
   INIT.jadval.forEach(j => { if (/^end:/.test(j.hafta)) tugash[j.guruh] = j.hafta.slice(4).split('..'); });   // end:oxirgiDars..semestrOxiri
   const bekor = new Set(INIT.jadval.filter(j => j.hafta === 'x:' + date).map(j => j.guruh + '|' + j.juftlik));
-  return INIT.jadval.filter(j => (j.kun === d && (j.hafta === 'har' || j.hafta === w) && !bekor.has(j.guruh + '|' + j.juftlik) && !(tugash[j.guruh] && date > tugash[j.guruh][0] && (!tugash[j.guruh][1] || date <= tugash[j.guruh][1]))) || j.hafta === 'd:' + date)
+  const out = INIT.jadval.filter(j => (j.kun === d && (j.hafta === 'har' || j.hafta === w) && !bekor.has(j.guruh + '|' + j.juftlik) && !(tugash[j.guruh] && date > tugash[j.guruh][0] && (!tugash[j.guruh][1] || date <= tugash[j.guruh][1]))) || j.hafta === 'd:' + date)
     .map(j => Object.assign({ nomi: nomi[j.guruh] || '' }, j)).sort((a, b) => order(a.juftlik) - order(b.juftlik));
+  if (!amaliyotKuni(date)) return out;
+  // 05-25: amaliyot kuni — I/II/III para o'rniga bitta «Amaliyot» kartasi
+  return out.filter(l => !/^05-25/.test(l.guruh)).concat([{ guruh: '05-25 III', juftlik: 'AM', vaqt: 'Amaliyot', xona: '', hafta: 'har', nomi: 'Amaliyot — foto nazorat', amaliyot: true }]);
 }
 function lessonsHtml(list, live) {
   const pend = LS.get('pending', []);
@@ -855,13 +858,13 @@ function lessonsHtml(list, live) {
     const st = p ? '<span class="pill" style="background:var(--no-soft);color:var(--no)">Yuborilmagan</span>'
       : live === null ? '' : l.belgilangan ? '<span class="pill p-ok">Belgilandi ✓</span>' : '<span class="pill p-wait">Kutilmoqda</span>';
     h += `<button class="lesson" data-g="${esc(l.guruh)}">
-      <div class="para">${esc(l.juftlik || '—')}<small>juftlik</small></div>
-      <div><div class="t">${esc(l.guruh)} <span style="font-weight:600;color:var(--muted);font-size:13px">${esc(l.nomi)}</span></div>
+      <div class="para">${l.amaliyot ? '🏭<small>amaliyot</small>' : esc(l.juftlik || '—') + '<small>juftlik</small>'}</div>
+      <div><div class="t">${esc(l.amaliyot ? '05-25' : l.guruh)} <span style="font-weight:600;color:var(--muted);font-size:13px">${esc(l.nomi)}</span></div>
       <div class="s">${esc(l.vaqt || '')}${l.xona ? ' · ' + esc(l.xona) : ''}${kd ? '' : l.hafta === 'toq' || l.hafta === 'juft' ? ' · faqat ' + l.hafta + ' hafta' : /^d:/.test(l.hafta) ? ' · qo\'shimcha dars' : ''}${l.oquvchiSoni ? ' · ' + l.oquvchiSoni + " o'quvchi" : ''}</div>${kdHtml(kd)}</div>
       <div class="st">${st}</div></button>`;
   });
   // 05-25: uchala para davomatini birga yuklab olish
-  const p3l = list.filter(l => /^05-25/.test(l.guruh));
+  const p3l = list.filter(l => /^05-25/.test(l.guruh) && !l.amaliyot);
   if (p3l.length) {
     const nb = p3l.filter(l => l.belgilangan || pend.some(x => x.group === l.guruh && x.date === curDate)).length;
     h += `<button class="lesson" data-p3 style="border:2px dashed var(--ok)">
@@ -934,13 +937,13 @@ let openSeq = 0;
 async function openAtt(g, date) {
   const gi = INIT.guruhlar.find(x => x.id === g) || {};
   $('#att').classList.remove('hide'); document.body.style.overflow = 'hidden';
-  $('#attTitle').textContent = g + ' guruh';
+  $('#attTitle').textContent = KUNLIK[g] && amaliyotKuni(date) ? g.split(' ')[0] + ' guruh · Amaliyot' : g + ' guruh';
   $('#attSub').textContent = human(date) + ' · ' + (weekType(date) === 'toq' ? 'toq' : 'juft') + ' hafta';
   $('#attSheet').href = gi.url || '#';
   $('#counts').innerHTML = ''; $('#search').value = '';
   $('#tgSend').classList.toggle('hide', !KUNLIK[g]);
   $('#fotoBtn').classList.toggle('hide', !KUNLIK[g]);
-  $('#p3Btn').classList.toggle('hide', !KUNLIK[g]);
+  $('#p3Btn').classList.toggle('hide', !KUNLIK[g] || amaliyotKuni(date));
   att = null;
   const key = 'les|' + g + '|' + date;
   const show = (list, fromCache) => {
@@ -1012,7 +1015,7 @@ function drawAtt() {
         <div class="seg">${[['+', '+'], ['-', '−'], ['s', 'S'], ['k', 'K']].map(([v, t]) => `<button data-s="${v}" class="${o.s === v ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="grades">${[2, 3, 4, 5].map(b => `<button data-b="${b}" class="${Number(o.b) === b ? 'on' : ''}" ${o.s === '-' || o.s === 's' ? 'disabled style="opacity:.35"' : ''}>${b}</button>`).join('')}</div>
         <button class="dbtn ${o.d ? 'on' : ''}" data-d ${canD ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>${o.d ? '<path d="M3 3l18 18" stroke-width="2.4"/>' : ''}</svg>Daftar yo'q</button>
-        ${KUNLIK[att.guruh] ? `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>👕 Forma yo'q</button><button class="dbtn qf ${o.q ? 'on' : ''}" data-q ${canD ? '' : 'disabled'}>✏️ O'quv quroli yo'q</button>` : ''}
+        ${KUNLIK[att.guruh] ? (amaliyotKuni(att.sana) ? `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>📷 Foto yo'q</button>` : `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>👕 Forma yo'q</button><button class="dbtn qf ${o.q ? 'on' : ''}" data-q ${canD ? '' : 'disabled'}>✏️ O'quv quroli yo'q</button>`) : ''}
       </div></div>`;
   }).join('');
   counts();
@@ -1395,7 +1398,7 @@ function counts() {
     (c.k ? `<span style="background:var(--late-soft);color:var(--late)">K ${c.k}</span>` : '') +
     (c.d ? `<span style="background:var(--daf-soft);color:var(--daf)">Daftarsiz ${c.d}</span>` : '') +
     (c.e ? `<span style="background:var(--bg);color:var(--muted)">Belgilanmagan ${c.e}</span>` : '') +
-    (c.f ? `<span class="t-org">Formasiz ${c.f}</span>` : '') +
+    (c.f ? `<span class="t-org">${amaliyotKuni(att.sana) ? 'Fotosiz' : 'Formasiz'} ${c.f}</span>` : '') +
     (c.q ? `<span class="t-org">Qurolsiz ${c.q}</span>` : '');
   $('#saveBtn').textContent = att.dirty ? 'Saqlash' : 'Saqlangan ✓';
 }
@@ -1422,6 +1425,10 @@ $('#saveBtn').onclick = () => {
 // Har kuni davomat qilinadigan guruhlar: III para, natija rasmi Telegram guruhiga yuboriladi
 // "05-25 I", "05-25 II", "05-25 III" — har bir para alohida guruh sifatida
 const KUNLIK = new Proxy({}, { get: (_, g) => { const m = /^05-25(?:\s+(I{1,3}))?$/.exec(String(g)); return m ? { para: (m[1] || 'III') + ' para' } : undefined; } });
+// 05-25: 2026-12-01 dan Dushanba/Seshanba/Chorshanba kunlari — AMALIYOT (I/II/III para o'rniga bitta karta).
+// Davomat '05-25 III' guruhiga yoziladi; «📷 Foto yo'q» belgisi — o'quvchi amaliyot joyidan foto yubormagan (foto nazorat).
+const AMALIYOT = { from: '2026-12-01', kunlar: [1, 2, 3] };
+const amaliyotKuni = date => !!date && date >= AMALIYOT.from && AMALIYOT.kunlar.includes(parseD(date).getDay()) && !damKuni(date);
 function tgCfg() { return LS.get('tg', { token: '', chat: '' }); }
 $('#tgBtn').onclick = async () => {
   const c = tgCfg();
@@ -1456,6 +1463,7 @@ function tgRasm(g, date, list) {
   const kel = list.filter(o => o.s === '+' || o.s === 'k'), yoq = list.filter(o => o.s === '-'), sab = list.filter(o => o.s === 's'), kech = list.filter(o => o.s === 'k');
   const nm = o => o.name.split(' ').slice(0, 2).join(' ');
   const forma = list.filter(o => o.f && (o.s === '+' || o.s === 'k')), qurol = list.filter(o => o.q && (o.s === '+' || o.s === 'k'));
+  const AM = amaliyotKuni(date), PARA = AM ? 'Amaliyot' : KUNLIK[g].para;
   const RH = 58, T0 = 500;
   const W = 1080, H = T0 + list.length * RH + 70;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -1465,19 +1473,19 @@ function tgRasm(g, date, list) {
   x.fillStyle = '#3d5afe'; x.fillRect(0, 0, W, 170);
   x.fillStyle = '#fff'; F(1, 54); x.fillText(g.split(' ')[0] + ' guruh — davomat', 60, 85);
   const d = parseD(date);
-  F(0, 32); x.fillText(KUN[d.getDay()] + ', ' + d.getDate() + '-' + OY[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + KUNLIK[g].para, 60, 140);
+  F(0, 32); x.fillText(KUN[d.getDay()] + ', ' + d.getDate() + '-' + OY[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + PARA, 60, 140);
   const box = (bx, w, label, val, col) => {
     x.fillStyle = '#fff'; x.beginPath(); x.roundRect(bx, 200, w, 170, 24); x.fill();
     x.fillStyle = col; F(1, 80); x.textAlign = 'center'; x.fillText(val, bx + w / 2, 300);
     x.fillStyle = '#5b6275'; F(0, 26); x.fillText(label, bx + w / 2, 345); x.textAlign = 'left';
   };
   box(40, 235, 'Jami', list.length, '#151827'); box(295, 235, 'Keldi', kel.length, '#2e7d32'); box(550, 235, 'Kelmadi', yoq.length + sab.length, '#e53935');
-  box(805, 235, 'Formasiz / qurolsiz', forma.length + '/' + qurol.length, '#ef6c00');
+  if (AM) box(805, 235, 'Fotosiz', forma.length, '#ef6c00'); else box(805, 235, 'Formasiz / qurolsiz', forma.length + '/' + qurol.length, '#ef6c00');
   // jadval sarlavhasi
   const C = { n: 50, nm: 110, st: 640, f: 860, q: 980 };
   x.fillStyle = '#151827'; F(1, 26);
   x.fillText('№', C.n, T0 - 40); x.fillText("O'quvchi", C.nm, T0 - 40); x.fillText('Davomat', C.st, T0 - 40);
-  x.textAlign = 'center'; x.fillText('Forma', C.f, T0 - 40); x.fillText('Qurol', C.q, T0 - 40); x.textAlign = 'left';
+  x.textAlign = 'center'; x.fillText(AM ? 'Foto' : 'Forma', C.f, T0 - 40); if (!AM) x.fillText('Qurol', C.q, T0 - 40); x.textAlign = 'left';
   const ST = { '+': ['Keldi', '#2e7d32', '#e8f5e9'], 'k': ['Kechikdi', '#e53935', '#ffebee'], '-': ['Kelmadi', '#e53935', '#ffebee'], 's': ['Sababli', '#1e88e5', '#e3f2fd'], '': ['—', '#8a90a2', '#eef0f5'] };
   list.forEach((o, i) => {
     const y = T0 + i * RH, st = ST[o.s] || ST[''], here = o.s === '+' || o.s === 'k';
@@ -1491,14 +1499,14 @@ function tgRasm(g, date, list) {
     F(1, 30);
     if (here) {
       x.fillStyle = o.f ? '#e53935' : '#2e7d32'; x.fillText(o.f ? '✗' : '✓', C.f, cy + 10);
-      x.fillStyle = o.q ? '#e53935' : '#2e7d32'; x.fillText(o.q ? '✗' : '✓', C.q, cy + 10);
-    } else { x.fillStyle = '#b0b5c3'; x.fillText('—', C.f, cy + 10); x.fillText('—', C.q, cy + 10); }
+      if (!AM) { x.fillStyle = o.q ? '#e53935' : '#2e7d32'; x.fillText(o.q ? '✗' : '✓', C.q, cy + 10); }
+    } else { x.fillStyle = '#b0b5c3'; x.fillText('—', C.f, cy + 10); if (!AM) x.fillText('—', C.q, cy + 10); }
     x.textAlign = 'left';
   });
   x.fillStyle = '#8a90a2'; F(0, 22); x.fillText('✓ bor   ✗ yo\'q   · Davomat — Mashrapov Q.', 50, H - 25);
-  const cap = g.split(' ')[0] + ' · ' + human(date) + ' · ' + KUNLIK[g].para + '\nJami: ' + list.length + ' | Keldi: ' + kel.length + ' | Kelmadi: ' + (yoq.length + sab.length) +
+  const cap = g.split(' ')[0] + ' · ' + human(date) + ' · ' + PARA + '\nJami: ' + list.length + ' | Keldi: ' + kel.length + ' | Kelmadi: ' + (yoq.length + sab.length) +
     (yoq.length ? '\nKelmadi: ' + yoq.map(nm).join(', ') : '') + (sab.length ? '\nSababli: ' + sab.map(nm).join(', ') : '') + (kech.length ? '\nKechikdi: ' + kech.map(nm).join(', ') : '') +
-    (forma.length ? '\nForma yo\'q: ' + forma.map(nm).join(', ') : '') + (qurol.length ? '\nO\'quv quroli yo\'q: ' + qurol.map(nm).join(', ') : '');
+    (forma.length ? (AM ? '\nFoto yo\'q: ' : '\nForma yo\'q: ') + forma.map(nm).join(', ') : '') + (qurol.length ? '\nO\'quv quroli yo\'q: ' + qurol.map(nm).join(', ') : '');
   return { cv, cap };
 }
 async function tgYubor(g, date, list, foto) {
@@ -1538,7 +1546,7 @@ function bildAuto() { return LS.get('bildAuto', true); }
 function bildData(g, date, list) {
   const l = (INIT && INIT.jadval ? lessonsFor(date) : []).find(x => x.guruh === g) || {};
   const gi = (INIT && INIT.guruhlar || []).find(x => x.id === g) || {};
-  return { guruh: g, sana: date, list: list.map(o => Object.assign({}, o)), juftlik: l.juftlik || (KUNLIK[g] ? KUNLIK[g].para.split(' ')[0] : ''), vaqt: l.vaqt || '', xona: l.xona || '', nomi: l.nomi || gi.nomi || '' };
+  return { guruh: g, sana: date, list: list.map(o => Object.assign({}, o)), juftlik: KUNLIK[g] && amaliyotKuni(date) ? '' : l.juftlik || (KUNLIK[g] ? KUNLIK[g].para.split(' ')[0] : ''), vaqt: l.vaqt || '', xona: l.xona || '', nomi: l.nomi || gi.nomi || '' };
 }
 function showBild(D) { renderBild(D); openBild(); }
 function renderBild(D) {
@@ -1550,8 +1558,9 @@ function renderBild(D) {
   const absent = yoq.concat(sab).sort((a, b) => (+a.n || 0) - (+b.n || 0));
   const sanaTxt = d.getFullYear() + '-yil ' + d.getDate() + '-' + OY[d.getMonth()];
   const sanaNum = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
-  const juft = D.juftlik ? D.juftlik + ' juftlik' + (D.vaqt ? ' (' + D.vaqt + ')' : '') : '';
-  const fan = rh ? 'guruh rahbari soati' : 'Matematika';
+  const am = rh && amaliyotKuni(D.sana);
+  const juft = am ? 'Amaliyot' : D.juftlik ? D.juftlik + ' juftlik' + (D.vaqt ? ' (' + D.vaqt + ')' : '') : '';
+  const fan = am ? 'amaliyot' : rh ? 'guruh rahbari soati' : 'Matematika';
   const kimdan = rh ? gid + ' guruh rahbari ' + c.oqituvchi + ' tomonidan' : c.kimdan;
   const row = (o, i) => `<tr><td class="c">${i + 1}</td><td contenteditable>${esc(o.name)}</td><td class="c" style="width:auto">${o.s === 's' ? 'Sababli' : 'Sababsiz'}</td><td contenteditable style="width:28%"></td></tr>`;
   $('#bildPaper').innerHTML = `
