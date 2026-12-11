@@ -448,6 +448,7 @@ function fanMenuDraw() {
     <button class="fmi" data-fm="add"><span>➕</span>Fan qo'shish</button>
     <button class="fmi" data-fm="xls"><span>⬆</span>Excel'dan fan yuklash</button>
     <div class="fmsep"></div>
+    <button class="fmi" data-fm="tel"><span>📞</span>Telefon raqamlar va AI qo'ng'iroq</button>
     <button class="fmi" data-fm="tg"><span>✈</span>Telegram sozlamasi</button>
     <button class="fmi" data-fm="ref"><span>⟳</span>Yangilash</button>
     <button class="fmi" data-fm="out" style="color:var(--no)"><span>⎋</span>Chiqish</button>
@@ -459,6 +460,7 @@ function fanMenuDraw() {
     const a = b.dataset.fm; fanMenuClose();
     if (a === 'add') { fanGoView('fan'); fanNewDlg(); }
     else if (a === 'xls') { fanGoView('fan'); setTimeout(() => { const f = $('#fanFile'); if (f) f.click(); }, 50); }
+    else if (a === 'tel') { if (window.telOpen) telOpen(att && att.guruh); }
     else if (a === 'tg') $('#tgBtn').click();
     else if (a === 'ref') $('#refreshBtn').click();
     else if (a === 'out') $('#logoutBtn').click();

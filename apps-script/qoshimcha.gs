@@ -5,6 +5,8 @@
  *    moveStudent   — o'quvchini boshqa guruhga o'tkazish (yangi guruhga qo'shiladi, eskisidan o'chiriladi)
  *    getMeta / saveMeta — yetakchi/sardor va izohlar
  *    getFanlar / saveFan / delFan — qo'shimcha fanlar va ularning baho jurnali («Fanlar» varag'i, 18.11.2026)
+ *    getRaqam / saveRaqam — o'quvchi va ota-ona telefon raqamlari («Raqamlar» varag'i, 11.12.2026)
+ *    getBot / saveBot / botLog / getBotLog — AI qo'ng'iroq boti sozlamasi va natijalari («Bot» va «Qo'ng'iroqlar» varaqlari)
  *  Apps Script loyihasida "qoshimcha.gs" fayli sifatida turadi (17.10.2026 da joylangan, 05.11.2026 va 22.11.2026 yangilangan).
  *  Code.gs → doPost ichida, tokenTekshir_ dan keyin:
  *      const q = qoshimcha_(a, req); if (q) return javob_(q);
@@ -20,6 +22,12 @@ function qoshimcha_(a, req) {
   if (a === 'getFanlar')     return fanlarOl_();
   if (a === 'saveFan')       return qulf_(() => fanSaqla0_(req));
   if (a === 'delFan')        return qulf_(() => fanOchir0_(req));
+  if (a === 'getRaqam')      return raqamOl_(req.group);
+  if (a === 'saveRaqam')     return qulf_(() => raqamSaqla0_(req));
+  if (a === 'getBot')        return botOl_();
+  if (a === 'saveBot')       return qulf_(() => botSaqla0_(req));
+  if (a === 'botLog')        return qulf_(() => botLogYoz0_(req));
+  if (a === 'getBotLog')     return botLogOl_(req.date);
   return null;
 }
 function qulf_(fn) {
@@ -200,4 +208,90 @@ function fanOchir0_(req) {
   const id = String(req.id || '').trim(), sh = fanVaraq_(), v = sh.getDataRange().getValues();
   for (let i = v.length - 1; i >= 1; i--) if (String(v[i][0]) === id) sh.deleteRow(i + 1);
   return { ok: true };
+}
+
+/* ---- Raqamlar varag'i (boshqaruv faylida): Guruh | F.I.Sh. | O'quvchi | Ota | Ona | Boshqa | Bot | Yangilangan ----
+ *  Guruh — asosiy nom («05-25 I» emas, «05-25»). O'quvchi ism bo'yicha topiladi (qator surilsa ham buzilmaydi).
+ *  Bot ustuni: «ha» — bot shu o'quvchi kelmaganda qo'ng'iroq qiladi, «yo'q» — qilmaydi. */
+const RAQ_H = ['Guruh', 'F.I.Sh.', "O'quvchi tel", 'Ota tel', 'Ona tel', 'Boshqa tel', 'Bot', 'Yangilangan'];
+function raqamVaraq_() {
+  const ss = master_();
+  let sh = ss.getSheetByName('Raqamlar');
+  if (!sh) {
+    sh = ss.insertSheet('Raqamlar');
+    sh.getRange(1, 1, 1, RAQ_H.length).setValues([RAQ_H]).setFontWeight('bold');
+    sh.setFrozenRows(1); sh.setColumnWidth(2, 280);
+    sh.getRange('A:G').setNumberFormat('@');          // «05-25» va «+998…» sanaga/songa aylanmasin
+  }
+  return sh;
+}
+const raqBase_ = g => String(g || '').trim().split(/\s+/)[0];
+function raqamOl_(gid) {
+  const v = raqamVaraq_().getDataRange().getDisplayValues(), items = [], g = raqBase_(gid);
+  for (let i = 1; i < v.length; i++) {
+    if (g && raqBase_(v[i][0]) !== g) continue;
+    items.push({ guruh: v[i][0], name: v[i][1], oquvchi: v[i][2], ota: v[i][3], ona: v[i][4], boshqa: v[i][5], bot: v[i][6] !== "yo'q" });
+  }
+  return { items: items };
+}
+// req.group, req.items: [{name, oquvchi, ota, ona, boshqa, bot}] — guruhning hamma raqamlari birdan almashtiriladi
+function raqamSaqla0_(req) {
+  const g = raqBase_(req.group); if (!g) throw new Error('Guruh tanlanmagan');
+  const sh = raqamVaraq_(), v = sh.getDataRange().getValues();
+  for (let i = v.length - 1; i >= 1; i--) if (raqBase_(v[i][0]) === g) sh.deleteRow(i + 1);
+  const now = new Date();
+  const rows = (req.items || []).filter(x => x && x.name && (x.oquvchi || x.ota || x.ona || x.boshqa))
+    .map(x => [g, String(x.name), String(x.oquvchi || ''), String(x.ota || ''), String(x.ona || ''), String(x.boshqa || ''), x.bot === false ? "yo'q" : 'ha', now]);
+  if (rows.length) {
+    const at = sh.getLastRow() + 1;
+    sh.getRange(at, 1, rows.length, 7).setNumberFormat('@');
+    sh.getRange(at, 1, rows.length, RAQ_H.length).setValues(rows);
+  }
+  return { ok: true, saqlandi: rows.length };
+}
+
+/* ---- Bot varag'i: A1 = sozlama (JSON) ---- */
+function botVaraq_() {
+  const ss = master_();
+  let sh = ss.getSheetByName('Bot');
+  if (!sh) { sh = ss.insertSheet('Bot'); sh.getRange('A1').setValue('{}'); sh.getRange('B1').setValue('← AI qo\'ng\'iroq boti sozlamasi (saytdan o\'zgartiriladi)'); sh.setColumnWidth(1, 500); }
+  return sh;
+}
+function botOl_() {
+  let c = {}; try { c = JSON.parse(botVaraq_().getRange('A1').getValue() || '{}'); } catch (e) {}
+  return { sozlama: c };
+}
+function botSaqla0_(req) {
+  const c = req.sozlama || {};
+  botVaraq_().getRange('A1').setValue(JSON.stringify(c));
+  return { ok: true };
+}
+
+/* ---- Qo'ng'iroqlar varag'i: bot har bir urinishni yozadi ---- */
+const LOG_H = ['Vaqt', 'Sana', 'Guruh', "O'quvchi", 'Kimga', 'Raqam', 'Usul', 'Natija', 'Izoh'];
+function botLogVaraq_() {
+  const ss = master_();
+  let sh = ss.getSheetByName("Qo'ng'iroqlar");
+  if (!sh) {
+    sh = ss.insertSheet("Qo'ng'iroqlar");
+    sh.getRange(1, 1, 1, LOG_H.length).setValues([LOG_H]).setFontWeight('bold');
+    sh.setFrozenRows(1); sh.setColumnWidth(4, 260); sh.getRange('A:I').setNumberFormat('@');
+  }
+  return sh;
+}
+function botLogYoz0_(req) {
+  const items = req.items || []; if (!items.length) return { ok: true };
+  const vaqt = Utilities.formatDate(new Date(), 'Asia/Tashkent', 'dd.MM.yyyy HH:mm');
+  const rows = items.map(x => [vaqt, String(x.sana || ''), String(x.guruh || ''), String(x.name || ''), String(x.kimga || ''), String(x.raqam || ''), String(x.usul || ''), String(x.natija || ''), String(x.izoh || '')]);
+  const sh = botLogVaraq_(), at = sh.getLastRow() + 1;
+  sh.getRange(at, 1, rows.length, LOG_H.length).setNumberFormat('@').setValues(rows);
+  return { ok: true };
+}
+function botLogOl_(date) {
+  const v = botLogVaraq_().getDataRange().getDisplayValues(), out = [];
+  for (let i = v.length - 1; i >= 1 && out.length < 300; i--) {
+    if (date && v[i][1] !== date) continue;
+    out.push({ vaqt: v[i][0], sana: v[i][1], guruh: v[i][2], name: v[i][3], kimga: v[i][4], raqam: v[i][5], usul: v[i][6], natija: v[i][7], izoh: v[i][8] });
+  }
+  return { items: out };
 }
