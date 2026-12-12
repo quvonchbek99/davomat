@@ -28,6 +28,12 @@
   .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
   .link { background:none; border:0; color:var(--pri); font:inherit; font-size:13px; cursor:pointer; padding:0; }
   ul { padding-left:18px; margin:6px 0 0; }
+  #camBox { position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column; }
+  #vid { flex:1; width:100%; min-height:0; object-fit:cover; background:#000; }
+  .camBar { display:flex; justify-content:space-between; align-items:center; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); background:#000; }
+  .camBar button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:12px; padding:10px 12px; font:600 14px system-ui,sans-serif; }
+  .camBar .shot { width:68px; height:68px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,.4); padding:0; }
+  .camErr { color:#fff; text-align:center; padding:0 16px 12px; font-size:14px; }
 </style>
 </head>
 <body>
@@ -57,14 +63,22 @@
       <div class="geo" id="geo">Joylashuv hali aniqlanmagan.</div>
       <button class="btn" id="geoBtn" type="button">📍 Joylashuvni aniqlash</button>
       <h2 style="margin-top:18px">3. Rasm</h2>
-      <p class="mut" style="margin:0">Amaliyot joyida o'zingizni (ish joyi ko'rinib turgan holda) hozir kamerada rasmga oling. Galereyadagi eski rasm qabul qilinmaydi.</p>
-      <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
-      <button class="btn" id="camBtn" type="button">📷 Rasmga olish</button>
+      <p class="mut" style="margin:0">Amaliyot joyida o'zingizni (ish joyi ko'rinib turgan holda) rasmga oling. Rasm faqat shu sahifadagi jonli kameradan olinadi — galereyadan yuklab bo'lmaydi.</p>
+      <button class="btn" id="camBtn" type="button">📷 Kamerani ochish</button>
       <img id="prev" alt="">
       <button class="btn pri" id="send" type="button" disabled>Yuborish</button>
       <div class="err" id="se"></div>
     </div>
   </div>
+</div>
+<div id="camBox" class="hide">
+  <video id="vid" playsinline autoplay muted></video>
+  <div class="camBar">
+    <button type="button" id="camX">✕ Yopish</button>
+    <button type="button" id="camShot" class="shot" aria-label="Rasmga olish"></button>
+    <button type="button" id="camFlip">🔄 Almashtirish</button>
+  </div>
+  <div class="camErr" id="camErr"></div>
 </div>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxEa3ESFb2i-PDxujZPGA_wvAoi2TPZ_XWVVrX50rZMfKZmGk2xBrdbQWnSA0o57nL4/exec';
@@ -148,7 +162,6 @@ async function geoAniqla() {
 $('#geoBtn').onclick = geoAniqla;
 
 /* ---- Rasm: kameradan, siqiladi, ustiga sana/vaqt va joy yoziladi ---- */
-$('#camBtn').onclick = () => { $('#cam').value = ''; $('#cam').click(); };
 function siq(bmp, max, q0, limit, stamp) {
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
@@ -164,20 +177,46 @@ function siq(bmp, max, q0, limit, stamp) {
   if (d.length > limit) return siq(bmp, Math.round(max * 0.8), q0, limit, stamp);
   return d;
 }
-$('#cam').onchange = async e => {
-  const f = e.target.files[0]; $('#se').textContent = ''; FOTO = THUMB = null; check();
-  if (!f) return;
-  if (f.lastModified && Date.now() - f.lastModified > 10 * 60 * 1000) { $('#se').textContent = "Bu rasm eski. Rasmni hozir kamerada oling (galereyadan emas)."; return; }
+/* ---- Jonli kamera (getUserMedia): rasm faqat shu yerda olinadi, galereya yo'q ---- */
+let STREAM = null, FACING = 'user';
+function camStop() { if (STREAM) { STREAM.getTracks().forEach(t => t.stop()); STREAM = null; } $('#vid').srcObject = null; }
+async function camStart() {
+  camStop(); $('#camErr').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Bu brauzerda kamera ishlamaydi. Telefonda Chrome yoki Safari'da oching.");
   try {
-    const bmp = await createImageBitmap(f);
-    const now = new Date(), vaqt = now.toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' });
-    const stamp = (ME ? ME.name : '') + '\n' + vaqt + (POS ? ' · ' + POS.lat.toFixed(5) + ', ' + POS.lng.toFixed(5) : '');
-    FOTO = siq(bmp, 720, 0.72, 46000, stamp);
-    THUMB = siq(bmp, 200, 0.6, 11000, '');
-    $('#prev').src = FOTO; $('#prev').style.display = 'block';
-  } catch (x) { $('#se').textContent = "Rasmni o'qib bo'lmadi: " + x.message; }
+    STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: FACING, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+  } catch (e) {
+    throw new Error(e && e.name === 'NotAllowedError'
+      ? "Kameraga ruxsat berilmadi. Brauzer sozlamalarida shu saytga «Kamera»ni yoqing va qayta urinib ko'ring."
+      : "Kamerani ochib bo'lmadi: " + (e && e.message || e));
+  }
+  const v = $('#vid'); v.srcObject = STREAM; v.style.transform = FACING === 'user' ? 'scaleX(-1)' : '';
+  await v.play().catch(() => {});
+}
+$('#camBtn').onclick = async () => {
+  $('#se').textContent = '';
+  $('#camBox').classList.remove('hide');
+  try { await camStart(); } catch (x) { $('#camErr').textContent = x.message; }
+};
+$('#camX').onclick = () => { camStop(); $('#camBox').classList.add('hide'); };
+$('#camFlip').onclick = async () => { FACING = FACING === 'user' ? 'environment' : 'user'; try { await camStart(); } catch (x) { $('#camErr').textContent = x.message; } };
+$('#camShot').onclick = () => {
+  const v = $('#vid');
+  if (!STREAM || !v.videoWidth) { $('#camErr').textContent = 'Kamera hali tayyor emas — bir soniya kuting'; return; }
+  const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
+  const c = cv.getContext('2d');
+  if (FACING === 'user') { c.translate(cv.width, 0); c.scale(-1, 1); }   // old kamera — ko'zgudagidek emas, to'g'ri tomonga
+  c.drawImage(v, 0, 0, cv.width, cv.height);
+  camStop(); $('#camBox').classList.add('hide');
+  const vaqt = new Date().toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' });
+  const stamp = (ME ? ME.name : '') + '\n' + vaqt + (POS ? ' · ' + POS.lat.toFixed(5) + ', ' + POS.lng.toFixed(5) : '');
+  FOTO = siq(cv, 720, 0.72, 46000, stamp);
+  THUMB = siq(cv, 200, 0.6, 11000, '');
+  $('#prev').src = FOTO; $('#prev').style.display = 'block';
+  $('#camBtn').textContent = '📷 Qayta rasmga olish';
   check();
 };
+window.addEventListener('pagehide', camStop);
 function check() { $('#send').disabled = !(POS && FOTO && $('#kx').value.trim()); }
 $('#kx').oninput = check;
 
@@ -187,7 +226,7 @@ $('#send').onclick = async () => {
   try {
     LS.set('kx', $('#kx').value.trim());
     const j = await api('amSend', Object.assign({}, c, { korxona: $('#kx').value.trim(), lat: POS.lat, lng: POS.lng, acc: POS.acc, manzil: POS.manzil, foto: FOTO, thumb: THUMB, qurilma: navigator.userAgent.slice(0, 120) }));
-    FOTO = THUMB = null; $('#prev').style.display = 'none';
+    FOTO = THUMB = null; $('#prev').style.display = 'none'; $('#camBtn').textContent = '📷 Kamerani ochish';
     $('#se').innerHTML = `<div class="ok">✅ Yuborildi (${esc(j.vaqt)}). Rahmat!</div>`;
     await kir(c.login, c.parol, true);
   } catch (x) { $('#se').textContent = x.message; }
