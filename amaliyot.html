@@ -63,10 +63,12 @@
       <div class="geo" id="geo">Joylashuv hali aniqlanmagan.</div>
       <button class="btn" id="geoBtn" type="button">📍 Joylashuvni aniqlash</button>
       <h2 style="margin-top:18px">3. Rasm</h2>
-      <p class="mut" style="margin:0">Amaliyot joyida o'zingizni (ish joyi ko'rinib turgan holda) rasmga oling. Rasm faqat shu sahifadagi jonli kameradan olinadi — galereyadan yuklab bo'lmaydi.</p>
+      <p class="mut" style="margin:0">Amaliyot joyida o'zingizni (ish joyi ko'rinib turgan holda) rasmga oling yoki telefondagi rasmni tanlang.</p>
       <button class="btn" id="camBtn" type="button">📷 Kamerani ochish</button>
+      <input type="file" id="gal" accept="image/*" class="hide">
+      <button class="btn" id="galBtn" type="button">🖼 Galereyadan tanlash</button>
       <img id="prev" alt="">
-      <button class="btn pri" id="send" type="button" disabled>Yuborish</button>
+      <button class="btn pri" id="send" type="button">Yuborish</button>
       <div class="err" id="se"></div>
     </div>
   </div>
@@ -107,7 +109,8 @@ async function kir(login, parol, quiet) {
   ME = j; LS.set('cred', { login, parol });
   $('#loginBox').classList.add('hide'); $('#main').classList.remove('hide');
   $('#nm').textContent = j.name;
-  $('#sub').textContent = (j.guruh || '') + ' · ' + new Date().toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', weekday: 'long' });
+  const KUN = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'], OY = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'], d = new Date();
+  $('#sub').textContent = (j.guruh || '') + ' · ' + KUN[d.getDay()] + ', ' + d.getDate() + '-' + OY[d.getMonth()];
   $('#kx').value = LS.get('kx', '') || j.korxona || '';
   $('#today').innerHTML = j.yuborildi && j.yuborildi.length
     ? `<div class="ok">✅ Bugun yuborilgan: ${j.yuborildi.map(esc).join(', ')}</div>`
@@ -217,11 +220,31 @@ $('#camShot').onclick = () => {
   check();
 };
 window.addEventListener('pagehide', camStop);
-function check() { $('#send').disabled = !(POS && FOTO && $('#kx').value.trim()); }
+function check() { $('#kx').style.borderColor = $('#kx').value.trim() ? '' : 'var(--no)'; }
+function yetishmaydi() {
+  if (!$('#kx').value.trim()) { $('#kx').focus(); return "1-qadam: korxona (amaliyot joyi) nomini yozing."; }
+  if (!POS) return "2-qadam: «📍 Joylashuvni aniqlash» tugmasini bosing.";
+  if (!FOTO) return "3-qadam: rasmga oling yoki galereyadan rasm tanlang.";
+  return '';
+}
+// Galereyadan har qanday rasm
+$('#galBtn').onclick = () => { $('#gal').value = ''; $('#gal').click(); };
+$('#gal').onchange = async e => {
+  const f = e.target.files[0]; $('#se').textContent = ''; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const vaqt = new Date().toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' });
+    const stamp = (ME ? ME.name : '') + '\n' + vaqt + (POS ? ' · ' + POS.lat.toFixed(5) + ', ' + POS.lng.toFixed(5) : '');
+    FOTO = siq(bmp, 720, 0.72, 46000, stamp); THUMB = siq(bmp, 200, 0.6, 11000, '');
+    $('#prev').src = FOTO; $('#prev').style.display = 'block';
+  } catch (x) { $('#se').textContent = "Rasmni o'qib bo'lmadi: " + x.message; }
+  check();
+};
 $('#kx').oninput = check;
 
 $('#send').onclick = async () => {
   const c = cred(); if (!c) return location.reload();
+  const yt = yetishmaydi(); if (yt) { $('#se').textContent = yt; return; }
   $('#se').textContent = ''; $('#send').disabled = true; $('#send').textContent = 'Yuborilmoqda…';
   try {
     LS.set('kx', $('#kx').value.trim());
@@ -230,7 +253,7 @@ $('#send').onclick = async () => {
     $('#se').innerHTML = `<div class="ok">✅ Yuborildi (${esc(j.vaqt)}). Rahmat!</div>`;
     await kir(c.login, c.parol, true);
   } catch (x) { $('#se').textContent = x.message; }
-  $('#send').textContent = 'Yuborish'; check();
+  $('#send').textContent = 'Yuborish'; $('#send').disabled = false; check();
 };
 
 (async () => {
