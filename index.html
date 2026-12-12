@@ -456,6 +456,14 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:99px;border:3px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
+.amrow{display:flex;gap:10px;align-items:center;margin:8px 0 2px;padding:8px;border-radius:12px;background:var(--grn-soft, #e3f6ec);font-size:13px;line-height:1.35}
+.amrow img{width:56px;height:56px;object-fit:cover;border-radius:10px;cursor:zoom-in;flex:none}
+.amrow a{color:inherit}
+.amrow.amno{background:var(--no-soft, #fdeaea);color:var(--no, #d43a3a)}
+.amprof{font-size:13px;line-height:1.5;margin:4px 0 8px}
+.amgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px}
+.amgal figure{margin:0;font-size:11px;line-height:1.3}
+.amgal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;display:block;margin-bottom:3px}
 </style>
 </head>
 <body>
@@ -565,6 +573,7 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
     <h1 style="font-size:18px" id="metaName"></h1>
     <p class="small" id="metaStat"></p>
     <div class="hist" id="metaHist"></div>
+    <div id="metaAm" class="hide"></div>
     <label class="fld"><span>Guruhdagi vazifasi</span>
       <select name="rol" class="filt" style="width:100%">
         <option value="">— yo'q —</option>
@@ -962,8 +971,10 @@ async function openAtt(g, date) {
     if (KUNLIK[g] && !amaliyotKuni(date) && !pend && !draft && att.oquvchilar.every(o => !o.s)) { att.oquvchilar.forEach(o => o.s = '+'); att.dirty = true; }
     if (KUNLIK[g]) { const qf = LS.get('qf|' + g + '|' + date, {}); att.oquvchilar.forEach(o => { const v = qf[o.r] || {}; o.q = !!v.q; o.f = !!v.f; o.ph = !!v.ph; }); }
     setFoto(keepFoto);
+    amApply(!fromCache);
     drawAtt();
   };
+  if (KUNLIK[g] && amaliyotKuni(date)) amListLoad(g, date);
   // Keshdan darhol ko'rsatish: shu kunning o'zi, bo'lmasa guruh ro'yxati (belgisiz)
   const myOpen = ++openSeq; let draftShown = false;
   loadStat(g); loadMeta(g);
@@ -1010,7 +1021,7 @@ function drawAtt() {
     ].join('');
     return `<div class="stu ${cls}${risk ? ' risk' : ''}" data-i="${i}">
       <div class="row1"><div class="num">${esc(o.n || i + 1)}</div><div class="nm">${esc(parts.slice(0, 2).join(' '))}<small>${esc(parts.slice(2).join(' '))}</small></div><button class="mbtn" data-m title="Izoh / vazifa">⋯</button></div>
-      ${tags ? `<div class="tags">${tags}</div>` : ''}${m.izoh ? `<div class="izoh">💬 ${esc(m.izoh)}</div>` : ''}
+      ${tags ? `<div class="tags">${tags}</div>` : ''}${m.izoh ? `<div class="izoh">💬 ${esc(m.izoh)}</div>` : ''}${amCardHtml(o)}
       <div class="row2">
         <div class="seg">${[['+', '+'], ['-', '−'], ['s', 'S'], ['k', 'K']].map(([v, t]) => `<button data-s="${v}" class="${o.s === v ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="grades">${[2, 3, 4, 5].map(b => `<button data-b="${b}" class="${Number(o.b) === b ? 'on' : ''}" ${o.s === '-' || o.s === 's' ? 'disabled style="opacity:.35"' : ''}>${b}</button>`).join('')}</div>
@@ -1076,6 +1087,7 @@ function openMeta(o) {
     return `<div class="hc ${k}${c.includes('d') ? ' h-d' : ''}" title="${esc(sn[i] || '')}${c.includes('d') ? ' · daftar yo\'q' : ''}">${esc(sn[i] || '')}<b>${sym}${b !== '' && b != null ? ' ' + esc(b) : ''}</b></div>`;
   }).join('') : '';
   stuOpsReset(att.guruh);
+  amProfil(o);
   M.classList.remove('hide');
 }
 $('#metaM').querySelector('[data-x]').onclick = () => $('#metaM').classList.add('hide');
@@ -1476,6 +1488,60 @@ $('#amInp').onchange = async e => {
     att.touched = true; amAutoSave(); drawAtt();
   } catch (err) { o.busy = false; if (att) drawAtt(); toast(err.message || 'Aniqlashda xato', 3500); }
 };
+/* ---------- AMALIYOT: o'quvchi o'zi yuborgan joy va rasm (amaliyot.html, 12.12.2026) ---------- */
+const AMD = {};   // sana -> { normName: {row, vaqt, korxona, lat, lng, acc, manzil, thumb} }
+const AM_URL = location.origin + location.pathname.replace(/[^/]*$/, '') + 'amaliyot.html';
+const amMap = x => `https://www.google.com/maps?q=${encodeURIComponent(x.lat + ',' + x.lng)}`;
+const amShort = s => String(s || '').split(',').slice(0, 3).join(',');
+function amListLoad(g, date) {
+  api('amList', { date }).then(j => {
+    const m = {}; (j.items || []).forEach(x => { m[norm(x.name)] = x; }); AMD[date] = m;
+    if (att && att.guruh === g && att.sana === date) { amApply(!att.cache); drawAtt(); }
+  }).catch(e => { AMD[date] = AMD[date] || null; if (att && att.sana === date) toast("Amaliyot rasmlari yuklanmadi: " + e.message, 3500); });
+}
+// Rasm yuborgan o'quvchi — davomatda «+» (belgi qo'yilmagan bo'lsa) va Sheets'ga yoziladi
+function amApply(save) {
+  if (!att || !KUNLIK[att.guruh] || !amaliyotKuni(att.sana)) return;
+  const m = AMD[att.sana]; if (!m) return;
+  let ch = false;
+  att.oquvchilar.forEach(o => { o.am = m[norm(o.name)] || null; if (o.am && !o.s) { o.s = '+'; o.ph = true; o.f = false; ch = true; } });
+  if (ch && save) { att.touched = true; amAutoSave(); toast("Rasm yuborganlarga «+» qo'yildi va saqlandi ✓", 2500); }
+}
+function amCardHtml(o) {
+  if (!att || !KUNLIK[att.guruh] || !amaliyotKuni(att.sana) || AMD[att.sana] === undefined) return '';
+  const x = o.am;
+  if (!x) return `<div class="amrow amno">📷 Amaliyot joyidan rasm yubormagan</div>`;
+  return `<div class="amrow">${x.thumb ? `<img src="${esc(x.thumb)}" data-amrow="${esc(x.row)}" alt="">` : ''}<div><b>🏭 ${esc(x.korxona)}</b><br>🕒 ${esc(x.vaqt.split(' ')[1] || x.vaqt)} · <a href="${amMap(x)}" target="_blank" rel="noopener">📍 ${esc(amShort(x.manzil) || 'xaritada')}</a></div></div>`;
+}
+function amView(row) {
+  let v = $('#amView');
+  if (!v) {
+    v = document.createElement('div'); v.id = 'amView';
+    v.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:12px';
+    v.onclick = () => v.remove(); document.body.appendChild(v);
+  }
+  v.innerHTML = '<div class="spin"></div>';
+  api('amFoto', { row }).then(j => { if (document.body.contains(v)) v.innerHTML = `<img src="${esc(j.foto)}" style="max-width:100%;max-height:100%;border-radius:12px">`; })
+    .catch(e => { v.innerHTML = `<div style="color:#fff">${esc(e.message)}</div>`; });
+}
+document.addEventListener('click', e => { const im = e.target.closest && e.target.closest('img[data-amrow]'); if (im) { e.preventDefault(); e.stopPropagation(); amView(im.dataset.amrow); } }, true);
+function amProfil(o) {
+  const B = $('#metaAm');
+  if (!att || !KUNLIK[att.guruh]) { B.classList.add('hide'); return; }
+  B.classList.remove('hide');
+  B.innerHTML = `<div class="opt">🏭 Amaliyot</div><div class="spin"></div>`;
+  api('amStudent', { name: o.name }).then(j => {
+    if (metaO !== o) return;
+    const it = j.items || [], last = it[0];
+    B.innerHTML = `<div class="opt">🏭 Amaliyot</div>
+      <div class="amprof">
+        <div><b>Joyi:</b> ${esc(j.korxona || (last && last.korxona) || "— hali yubormagan")}</div>
+        ${last ? `<div><b>Oxirgi joylashuv:</b> <a href="${amMap(last)}" target="_blank" rel="noopener">${esc(last.manzil || last.lat + ', ' + last.lng)}</a> <span class="small">(${esc(last.vaqt)}, ±${esc(last.acc)} m)</span></div>` : ''}
+        <div class="small">Login: <b>${esc(j.login || "yo'q")}</b> · Rasmlar: ${it.length} ta · sahifa: <a href="${AM_URL}" target="_blank" rel="noopener">amaliyot.html</a></div>
+      </div>
+      ${it.length ? `<div class="amgal">${it.map(x => `<figure>${x.thumb ? `<img src="${esc(x.thumb)}" data-amrow="${esc(x.row)}" alt="">` : ''}<figcaption>${esc(x.vaqt)}<br><a href="${amMap(x)}" target="_blank" rel="noopener">📍 ${esc(amShort(x.manzil) || 'xarita')}</a></figcaption></figure>`).join('')}</div>` : ''}`;
+  }).catch(e => { if (metaO === o) B.innerHTML = `<div class="opt">🏭 Amaliyot</div><p class="small">Yuklab bo'lmadi: ${esc(e.message)}</p>`; });
+}
 function tgCfg() { return LS.get('tg', { token: '', chat: '' }); }
 $('#tgBtn').onclick = async () => {
   const c = tgCfg();

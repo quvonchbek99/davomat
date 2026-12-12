@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amaliyot — rasm yuborish</title>
+<meta name="theme-color" content="#5b4cf0">
+<style>
+  :root { --pri:#5b4cf0; --pri-soft:#eeecfe; --bg:#f4f5fb; --card:#fff; --ink:#1b1d2e; --mut:#6b6f86; --line:#e3e5ef; --grn:#12955a; --grn-soft:#e3f6ec; --no:#d43a3a; --no-soft:#fdeaea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:460px; margin:0 auto; padding:18px 14px 40px; }
+  .card { background:var(--card); border-radius:18px; padding:18px; box-shadow:0 4px 18px rgba(20,22,60,.07); margin-bottom:14px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 10px; }
+  .mut { color:var(--mut); font-size:13px; }
+  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--mut); }
+  input[type=text], input[type=password] { width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); font:inherit; background:#fff; }
+  input:focus { outline:none; border-color:var(--pri); }
+  .btn { display:block; width:100%; padding:14px; border:0; border-radius:14px; font:600 16px system-ui,sans-serif; cursor:pointer; margin-top:14px; background:var(--pri-soft); color:var(--pri); }
+  .btn.pri { background:var(--pri); color:#fff; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .err { color:var(--no); font-size:14px; margin-top:10px; min-height:1em; white-space:pre-line; }
+  .ok { background:var(--grn-soft); color:var(--grn); border-radius:12px; padding:10px 12px; font-size:14px; margin-top:10px; }
+  .bad { background:var(--no-soft); color:var(--no); border-radius:12px; padding:10px 12px; font-size:14px; margin-top:10px; }
+  .geo { font-size:14px; margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg); }
+  #prev { width:100%; border-radius:14px; margin-top:12px; display:none; }
+  .hide { display:none !important; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .link { background:none; border:0; color:var(--pri); font:inherit; font-size:13px; cursor:pointer; padding:0; }
+  ul { padding-left:18px; margin:6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- KIRISH -->
+  <div class="card" id="loginBox">
+    <h1>📸 Amaliyot</h1>
+    <p class="mut">Amaliyot joyidan rasm yuborish. Login va parolni guruh rahbaringiz bergan.</p>
+    <form id="lf">
+      <label>Login</label><input type="text" id="lg" autocomplete="username" autocapitalize="off" placeholder="masalan: 0525-07" required>
+      <label>Parol</label><input type="password" id="pw" autocomplete="current-password" required>
+      <button class="btn pri" id="lb">Kirish</button>
+      <div class="err" id="le"></div>
+    </form>
+  </div>
+
+  <!-- ASOSIY -->
+  <div class="hide" id="main">
+    <div class="card">
+      <div class="top"><div><h1 id="nm"></h1><div class="mut" id="sub"></div></div><button class="link" id="out">Chiqish</button></div>
+      <div id="today"></div>
+    </div>
+    <div class="card">
+      <h2>1. Amaliyot joyi</h2>
+      <label>Korxona nomi</label><input type="text" id="kx" placeholder="masalan: AVTOENGINEREMONT MChJ" maxlength="200">
+      <h2 style="margin-top:18px">2. Joylashuv</h2>
+      <div class="geo" id="geo">Joylashuv hali aniqlanmagan.</div>
+      <button class="btn" id="geoBtn" type="button">📍 Joylashuvni aniqlash</button>
+      <h2 style="margin-top:18px">3. Rasm</h2>
+      <p class="mut" style="margin:0">Amaliyot joyida o'zingizni (ish joyi ko'rinib turgan holda) hozir kamerada rasmga oling. Galereyadagi eski rasm qabul qilinmaydi.</p>
+      <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+      <button class="btn" id="camBtn" type="button">📷 Rasmga olish</button>
+      <img id="prev" alt="">
+      <button class="btn pri" id="send" type="button" disabled>Yuborish</button>
+      <div class="err" id="se"></div>
+    </div>
+  </div>
+</div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxEa3ESFb2i-PDxujZPGA_wvAoi2TPZ_XWVVrX50rZMfKZmGk2xBrdbQWnSA0o57nL4/exec';
+// Toshkent shahri + Toshkent viloyati (server ham shu chegarani tekshiradi)
+const HUDUD = { latMin: 40.25, latMax: 42.30, lngMin: 68.60, lngMax: 71.30 };
+const $ = s => document.querySelector(s);
+const LS = { get(k, d) { try { const v = localStorage.getItem('am_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem('am_' + k, JSON.stringify(v)); } catch (e) {} },
+             del(k) { try { localStorage.removeItem('am_' + k); } catch (e) {} } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let ME = null, POS = null, FOTO = null, THUMB = null;
+
+async function api(action, data) {
+  let j;
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action }, data)) });
+    j = JSON.parse(await r.text());
+  } catch (e) { throw new Error("Server bilan bog'lanib bo'lmadi — internetni tekshiring"); }
+  if (!j.ok) throw new Error(j.error === 'AUTH' ? 'Server hali yangilanmagan — guruh rahbaringizga ayting' : (j.error || 'Xatolik'));
+  return j;
+}
+function cred() { return LS.get('cred', null); }
+
+async function kir(login, parol, quiet) {
+  const j = await api('amLogin', { login, parol });
+  ME = j; LS.set('cred', { login, parol });
+  $('#loginBox').classList.add('hide'); $('#main').classList.remove('hide');
+  $('#nm').textContent = j.name;
+  $('#sub').textContent = (j.guruh || '') + ' · ' + new Date().toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', weekday: 'long' });
+  $('#kx').value = LS.get('kx', '') || j.korxona || '';
+  $('#today').innerHTML = j.yuborildi && j.yuborildi.length
+    ? `<div class="ok">✅ Bugun yuborilgan: ${j.yuborildi.map(esc).join(', ')}</div>`
+    : `<div class="bad">Bugun hali rasm yuborilmagan.</div>`;
+}
+$('#lf').onsubmit = async e => {
+  e.preventDefault(); $('#le').textContent = ''; $('#lb').disabled = true; $('#lb').textContent = 'Tekshirilmoqda…';
+  try { await kir($('#lg').value.trim(), $('#pw').value.trim()); geoAniqla(); }
+  catch (x) { $('#le').textContent = x.message; }
+  $('#lb').disabled = false; $('#lb').textContent = 'Kirish';
+};
+$('#out').onclick = () => { LS.del('cred'); ME = null; location.reload(); };
+
+/* ---- Joylashuv: faqat O'zbekiston, Toshkent shahri / viloyati ---- */
+function hududda(p) { return p.lat >= HUDUD.latMin && p.lat <= HUDUD.latMax && p.lng >= HUDUD.lngMin && p.lng <= HUDUD.lngMax; }
+async function manzilTop(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=17&accept-language=uz`);
+    const j = await r.json(); return j;
+  } catch (e) { return null; }
+}
+function geoOl() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error("Bu telefonda joylashuvni aniqlab bo'lmaydi"));
+    navigator.geolocation.getCurrentPosition(p => res(p), e => rej(new Error(e.code === 1
+      ? "Joylashuvga ruxsat berilmadi. Brauzer sozlamalarida shu saytga «Joylashuv»ni yoqing va qayta urinib ko'ring."
+      : "Joylashuv aniqlanmadi — telefonda GPS (Joylashuv)ni yoqing va ochiq joyda qayta urinib ko'ring.")),
+      { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+  });
+}
+async function geoAniqla() {
+  const G = $('#geo'); POS = null; check();
+  G.className = 'geo'; G.textContent = '⏳ Joylashuv aniqlanmoqda…'; $('#geoBtn').disabled = true;
+  try {
+    const p = await geoOl();
+    const pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0), manzil: '' };
+    if (!hududda(pos)) throw new Error("❌ Siz Toshkent shahri / Toshkent viloyati hududida emassiz. Rasm faqat amaliyot joyidan yuboriladi.");
+    const a = await manzilTop(pos.lat, pos.lng);
+    if (a && a.address) {
+      const cc = String(a.address.country_code || '').toLowerCase(), st = String(a.address.state || a.address.city || a.address.region || '');
+      if (cc && cc !== 'uz') throw new Error("❌ Joylashuv O'zbekistondan tashqarida aniqlandi.");
+      if (st && !/toshkent|tashkent|ташкент|тошкент/i.test(st + ' ' + (a.display_name || ''))) throw new Error('❌ Joylashuv Toshkent shahri / viloyatidan tashqarida: ' + st);
+      pos.manzil = a.display_name || '';
+    }
+    if (pos.acc > 3000) throw new Error(`❌ Joylashuv juda noaniq (${pos.acc} m). GPS'ni yoqib, ochiq joyda qayta urinib ko'ring.`);
+    POS = pos;
+    G.className = 'geo ok';
+    G.innerHTML = `✅ Toshkent hududi tasdiqlandi${pos.acc ? ` (aniqlik ~${pos.acc} m)` : ''}<br><span style="color:var(--ink)">${esc(pos.manzil || pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5))}</span>`;
+  } catch (e) { G.className = 'geo bad'; G.textContent = e.message; }
+  $('#geoBtn').disabled = false; check();
+}
+$('#geoBtn').onclick = geoAniqla;
+
+/* ---- Rasm: kameradan, siqiladi, ustiga sana/vaqt va joy yoziladi ---- */
+$('#camBtn').onclick = () => { $('#cam').value = ''; $('#cam').click(); };
+function siq(bmp, max, q0, limit, stamp) {
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  const c = cv.getContext('2d'); c.drawImage(bmp, 0, 0, cv.width, cv.height);
+  if (stamp) {
+    const fs = Math.max(12, Math.round(cv.width / 34)), lines = stamp.split('\n'), h = (fs + 6) * lines.length + 8;
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, cv.height - h, cv.width, h);
+    c.fillStyle = '#fff'; c.font = `600 ${fs}px system-ui,sans-serif`;
+    lines.forEach((t, i) => c.fillText(t, 8, cv.height - h + 6 + fs + i * (fs + 6), cv.width - 16));
+  }
+  let q = q0, d = cv.toDataURL('image/jpeg', q);
+  while (d.length > limit && q > 0.25) { q -= 0.08; d = cv.toDataURL('image/jpeg', q); }
+  if (d.length > limit) return siq(bmp, Math.round(max * 0.8), q0, limit, stamp);
+  return d;
+}
+$('#cam').onchange = async e => {
+  const f = e.target.files[0]; $('#se').textContent = ''; FOTO = THUMB = null; check();
+  if (!f) return;
+  if (f.lastModified && Date.now() - f.lastModified > 10 * 60 * 1000) { $('#se').textContent = "Bu rasm eski. Rasmni hozir kamerada oling (galereyadan emas)."; return; }
+  try {
+    const bmp = await createImageBitmap(f);
+    const now = new Date(), vaqt = now.toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' });
+    const stamp = (ME ? ME.name : '') + '\n' + vaqt + (POS ? ' · ' + POS.lat.toFixed(5) + ', ' + POS.lng.toFixed(5) : '');
+    FOTO = siq(bmp, 720, 0.72, 46000, stamp);
+    THUMB = siq(bmp, 200, 0.6, 11000, '');
+    $('#prev').src = FOTO; $('#prev').style.display = 'block';
+  } catch (x) { $('#se').textContent = "Rasmni o'qib bo'lmadi: " + x.message; }
+  check();
+};
+function check() { $('#send').disabled = !(POS && FOTO && $('#kx').value.trim()); }
+$('#kx').oninput = check;
+
+$('#send').onclick = async () => {
+  const c = cred(); if (!c) return location.reload();
+  $('#se').textContent = ''; $('#send').disabled = true; $('#send').textContent = 'Yuborilmoqda…';
+  try {
+    LS.set('kx', $('#kx').value.trim());
+    const j = await api('amSend', Object.assign({}, c, { korxona: $('#kx').value.trim(), lat: POS.lat, lng: POS.lng, acc: POS.acc, manzil: POS.manzil, foto: FOTO, thumb: THUMB, qurilma: navigator.userAgent.slice(0, 120) }));
+    FOTO = THUMB = null; $('#prev').style.display = 'none';
+    $('#se').innerHTML = `<div class="ok">✅ Yuborildi (${esc(j.vaqt)}). Rahmat!</div>`;
+    await kir(c.login, c.parol, true);
+  } catch (x) { $('#se').textContent = x.message; }
+  $('#send').textContent = 'Yuborish'; check();
+};
+
+(async () => {
+  const c = cred();
+  if (c) { try { await kir(c.login, c.parol, true); geoAniqla(); } catch (e) { LS.del('cred'); $('#le').textContent = e.message; } }
+})();
+</script>
+</body>
+</html>

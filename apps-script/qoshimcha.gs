@@ -7,6 +7,11 @@
  *    getFanlar / saveFan / delFan — qo'shimcha fanlar va ularning baho jurnali («Fanlar» varag'i, 18.11.2026)
  *    getRaqam / saveRaqam — o'quvchi va ota-ona telefon raqamlari («Raqamlar» varag'i, 11.12.2026)
  *    getBot / saveBot / botLog / getBotLog — AI qo'ng'iroq boti sozlamasi va natijalari («Bot» va «Qo'ng'iroqlar» varaqlari)
+ *    AMALIYOT (12.12.2026): o'quvchi o'zi kiradi (amaliyot.html) — amaliyot joyi, kameradan rasm, joylashuv (faqat Toshkent sh./viloyati)
+ *      talaba_ (tokensiz, o'quvchi login/paroli bilan): amLogin, amSend   — «Amaliyot login» va «Amaliyot» varaqlari
+ *      o'qituvchi (token bilan): amList (kun bo'yicha), amStudent (o'quvchi profili), amFoto (to'liq rasm), amLogins
+ *      Code.gs → doPost ichida, login qatoridan keyin, tokenTekshir_ dan OLDIN:
+ *          const tb = talaba_(a, req); if (tb) return javob_(tb);
  *  Apps Script loyihasida "qoshimcha.gs" fayli sifatida turadi (17.10.2026 da joylangan, 05.11.2026 va 22.11.2026 yangilangan).
  *  Code.gs → doPost ichida, tokenTekshir_ dan keyin:
  *      const q = qoshimcha_(a, req); if (q) return javob_(q);
@@ -28,6 +33,10 @@ function qoshimcha_(a, req) {
   if (a === 'saveBot')       return qulf_(() => botSaqla0_(req));
   if (a === 'botLog')        return qulf_(() => botLogYoz0_(req));
   if (a === 'getBotLog')     return botLogOl_(req.date);
+  if (a === 'amList')        return amRoyxat_(req.date);
+  if (a === 'amStudent')     return amOquvchi_(req.name);
+  if (a === 'amFoto')        return amFoto_(req.row);
+  if (a === 'amLogins')      return { items: amLoginlar_().map(x => ({ login: x.login, name: x.name, korxona: x.korxona })) };
   return null;
 }
 function qulf_(fn) {
@@ -294,4 +303,113 @@ function botLogOl_(date) {
     out.push({ vaqt: v[i][0], sana: v[i][1], guruh: v[i][2], name: v[i][3], kimga: v[i][4], raqam: v[i][5], usul: v[i][6], natija: v[i][7], izoh: v[i][8] });
   }
   return { items: out };
+}
+
+
+/* ===============================================================
+ *  AMALIYOT — o'quvchi o'zi yuboradi (12.12.2026)
+ *  «Amaliyot login»: Login | Parol | F.I.Sh. | Guruh | Korxona | Korxona manzili | Yangilangan
+ *  «Amaliyot»: Vaqt | Sana | Login | F.I.Sh. | Korxona | Lat | Lng | Aniqlik (m) | Manzil | Qurilma | Kichik rasm | Rasm
+ * =============================================================== */
+const AM_LH = ['Login', 'Parol', 'F.I.Sh.', 'Guruh', 'Korxona', 'Korxona manzili', 'Yangilangan'];
+const AM_H = ['Vaqt', 'Sana', 'Login', 'F.I.Sh.', 'Korxona', 'Lat', 'Lng', 'Aniqlik (m)', 'Manzil', 'Qurilma', 'Kichik rasm', 'Rasm'];
+// Toshkent shahri + Toshkent viloyati chegarasi (taxminiy to'rtburchak)
+const AM_HUDUD = { latMin: 40.25, latMax: 42.30, lngMin: 68.60, lngMax: 71.30 };
+function amLoginVaraq_() {
+  const ss = master_();
+  let sh = ss.getSheetByName('Amaliyot login');
+  if (!sh) {
+    sh = ss.insertSheet('Amaliyot login');
+    sh.getRange(1, 1, 1, AM_LH.length).setValues([AM_LH]).setFontWeight('bold');
+    sh.setFrozenRows(1); sh.getRange('A:D').setNumberFormat('@'); sh.setColumnWidth(3, 280);
+  }
+  return sh;
+}
+function amVaraq_() {
+  const ss = master_();
+  let sh = ss.getSheetByName('Amaliyot');
+  if (!sh) {
+    sh = ss.insertSheet('Amaliyot');
+    sh.getRange(1, 1, 1, AM_H.length).setValues([AM_H]).setFontWeight('bold');
+    sh.setFrozenRows(1); sh.getRange('A:J').setNumberFormat('@'); sh.setColumnWidth(4, 260); sh.setColumnWidth(9, 320);
+  }
+  return sh;
+}
+function amLoginlar_() {
+  const v = amLoginVaraq_().getDataRange().getDisplayValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ row: i + 1, login: v[i][0].trim(), parol: v[i][1].trim(), name: v[i][2].trim(), guruh: v[i][3].trim(), korxona: v[i][4], kmanzil: v[i][5] });
+  return out;
+}
+// Parolni tekshirish: 10 daqiqada 8 marta xato bo'lsa — vaqtincha bloklanadi
+function amKir_(req) {
+  const login = String(req.login || '').trim().toLowerCase(), parol = String(req.parol || '').trim();
+  if (!login || !parol) throw new Error('Login va parolni kiriting');
+  const c = CacheService.getScriptCache(), key = 'amx_' + login, n = Number(c.get(key) || 0);
+  if (n >= 8) throw new Error("Ko'p marta xato kiritildi — 10 daqiqadan keyin urinib ko'ring");
+  const u = amLoginlar_().find(x => x.login.toLowerCase() === login);
+  if (!u || u.parol !== parol) { c.put(key, String(n + 1), 600); throw new Error("Login yoki parol noto'g'ri"); }
+  return u;
+}
+function amSanaStr_(d) { return Utilities.formatDate(d, 'Asia/Tashkent', 'yyyy-MM-dd'); }
+function talaba_(a, req) {
+  if (a === 'amLogin') {
+    const u = amKir_(req), bugun = amSanaStr_(new Date());
+    const v = amVaraq_(), n = v.getLastRow();
+    let yuborildi = [];
+    if (n > 1) {
+      const d = v.getRange(2, 1, n - 1, 3).getDisplayValues();
+      yuborildi = d.filter(r => r[1] === bugun && r[2].toLowerCase() === u.login.toLowerCase()).map(r => r[0]);
+    }
+    return { name: u.name, guruh: u.guruh, korxona: u.korxona, kmanzil: u.kmanzil, bugun: bugun, yuborildi: yuborildi };
+  }
+  if (a === 'amSend') return qulf_(() => amYubor0_(req));
+  return null;
+}
+function amYubor0_(req) {
+  const u = amKir_(req);
+  const lat = Number(req.lat), lng = Number(req.lng), acc = Math.round(Number(req.acc) || 0);
+  if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) throw new Error("Joylashuv aniqlanmadi — telefonda GPS (joylashuv)ni yoqing");
+  const H = AM_HUDUD;
+  if (lat < H.latMin || lat > H.latMax || lng < H.lngMin || lng > H.lngMax) throw new Error("Siz Toshkent shahri / Toshkent viloyati hududida emassiz — rasm qabul qilinmadi");
+  if (acc > 3000) throw new Error("Joylashuv juda noaniq (" + acc + " m) — ochiq joyda GPS bilan qayta urinib ko'ring");
+  const korxona = String(req.korxona || u.korxona || '').trim().slice(0, 200);
+  if (!korxona) throw new Error('Amaliyot joyi (korxona nomi)ni yozing');
+  const foto = String(req.foto || ''), thumb = String(req.thumb || '');
+  if (!/^data:image\/jpeg;base64,/.test(foto) || foto.length > 49000) throw new Error('Rasm yuborilmadi yoki juda katta');
+  if (thumb.length > 12000) throw new Error('Kichik rasm juda katta');
+  const now = new Date();
+  const row = [Utilities.formatDate(now, 'Asia/Tashkent', 'dd.MM.yyyy HH:mm'), amSanaStr_(now), u.login, u.name, korxona,
+    String(lat.toFixed(6)), String(lng.toFixed(6)), String(acc), String(req.manzil || '').slice(0, 300), String(req.qurilma || '').slice(0, 120), thumb, foto];
+  const sh = amVaraq_(), at = sh.getLastRow() + 1;
+  sh.getRange(at, 1, 1, 10).setNumberFormat('@');
+  sh.getRange(at, 1, 1, AM_H.length).setValues([row]);
+  // Korxona birinchi marta yozilsa yoki o'zgarsa — login varag'ida ham yangilanadi
+  if (korxona !== u.korxona) amLoginVaraq_().getRange(u.row, 5, 1, 3).setValues([[korxona, u.kmanzil || String(req.manzil || '').slice(0, 300), now]]);
+  return { ok: true, vaqt: row[0] };
+}
+function amIndeks_() {
+  const sh = amVaraq_(), n = sh.getLastRow();
+  if (n < 2) return { sh: sh, rows: [] };
+  const d = sh.getRange(2, 1, n - 1, 10).getDisplayValues();
+  return { sh: sh, rows: d.map((r, i) => ({ row: i + 2, vaqt: r[0], sana: r[1], login: r[2], name: r[3], korxona: r[4], lat: r[5], lng: r[6], acc: r[7], manzil: r[8] })) };
+}
+function amThumb_(sh, items) { items.forEach(x => { x.thumb = String(sh.getRange(x.row, 11).getValue() || ''); }); return items; }
+// Bir kun bo'yicha: har o'quvchining oxirgi yuborgani (kichik rasm bilan)
+function amRoyxat_(date) {
+  const I = amIndeks_(), last = {};
+  I.rows.filter(x => x.sana === date).forEach(x => { last[x.name.toLowerCase()] = x; });
+  const items = Object.keys(last).map(k => last[k]);
+  return { items: amThumb_(I.sh, items) };
+}
+// O'quvchi profili: hamma yuborganlari (yangisi birinchi, eng ko'pi 60 ta)
+function amOquvchi_(name) {
+  const I = amIndeks_(), nm = String(name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const u = amLoginlar_().find(x => x.name.replace(/\s+/g, ' ').toLowerCase() === nm);
+  const items = I.rows.filter(x => x.name.replace(/\s+/g, ' ').toLowerCase() === nm).reverse().slice(0, 60);
+  return { login: u ? u.login : '', korxona: u ? u.korxona : '', kmanzil: u ? u.kmanzil : '', items: amThumb_(I.sh, items) };
+}
+function amFoto_(row) {
+  row = Number(row); const sh = amVaraq_();
+  if (!(row >= 2 && row <= sh.getLastRow())) throw new Error('Rasm topilmadi');
+  return { foto: String(sh.getRange(row, 12).getValue() || '') };
 }
