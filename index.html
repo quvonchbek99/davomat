@@ -464,6 +464,9 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
 .amgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px}
 .amgal figure{margin:0;font-size:11px;line-height:1.3}
 .amgal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;display:block;margin-bottom:3px}
+.ammap{width:100%;height:300px;border-radius:12px;overflow:hidden;margin:6px 0 12px;background:var(--bg)}
+.ambar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 8px;font-size:14px}
+.ambar .btn{padding:8px 12px;background:var(--pri-soft);color:var(--pri)}
 </style>
 </head>
 <body>
@@ -1029,6 +1032,7 @@ function drawAtt() {
         ${KUNLIK[att.guruh] ? (amaliyotKuni(att.sana) ? `<button class="dbtn qf ${o.f ? 'on' : ''}" data-ph ${o.busy ? 'disabled' : ''} style="${o.ph ? 'background:var(--grn-soft);color:var(--grn)' : ''}">${o.busy ? '⏳ Aniqlanmoqda…' : o.ph ? '✅ Odam aniqlandi' : o.f ? '❌ Odam yo\'q — qayta' : '📷 Foto yuklash'}</button>` : `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>👕 Forma yo'q</button><button class="dbtn qf ${o.q ? 'on' : ''}" data-q ${canD ? '' : 'disabled'}>✏️ O'quv quroli yo'q</button>`) : ''}
       </div></div>`;
   }).join('');
+  amBarDraw();
   counts();
 }
 $('#stuList').addEventListener('click', e => {
@@ -1539,8 +1543,23 @@ function amProfil(o) {
         ${last ? `<div><b>Oxirgi joylashuv:</b> <a href="${amMap(last)}" target="_blank" rel="noopener">${esc(last.manzil || last.lat + ', ' + last.lng)}</a> <span class="small">(${esc(last.vaqt)}, ±${esc(last.acc)} m)</span></div>` : ''}
         <div class="small">Login: <b>${esc(j.login || "yo'q")}</b> · Rasmlar: ${it.length} ta · sahifa: <a href="${AM_URL}" target="_blank" rel="noopener">amaliyot.html</a></div>
       </div>
+      ${it.length ? '<div class="ammap" id="metaMap"></div>' : ''}
       ${it.length ? `<div class="amgal">${it.map(x => `<figure>${x.thumb ? `<img src="${esc(x.thumb)}" data-amrow="${esc(x.row)}" alt="">` : ''}<figcaption>${esc(x.vaqt)}<br><a href="${amMap(x)}" target="_blank" rel="noopener">📍 ${esc(amShort(x.manzil) || 'xarita')}</a></figcaption></figure>`).join('')}</div>` : ''}`;
+    if (it.length && window.amXarita) amXarita($('#metaMap'), it.map(x => Object.assign({}, x, { name: '' }))).catch(e => { const m = $('#metaMap'); if (m) m.innerHTML = `<p class="small" style="padding:8px">${esc(e.message)}</p>`; });
   }).catch(e => { if (metaO === o) B.innerHTML = `<div class="opt">🏭 Amaliyot</div><p class="small">Yuklab bo'lmadi: ${esc(e.message)}</p>`; });
+}
+// Amaliyot kuni: ro'yxat tepasida jami va hammasi bitta Yandex xaritada
+function amBarDraw() {
+  let b = $('#amBar');
+  if (!b) { b = document.createElement('div'); b.id = 'amBar'; $('#stuList').parentNode.insertBefore(b, $('#stuList')); }
+  const on = att && KUNLIK[att.guruh] && amaliyotKuni(att.sana) && AMD[att.sana] !== undefined;
+  b.classList.toggle('hide', !on); if (!on) { b.innerHTML = ''; return; }
+  const items = Object.values(AMD[att.sana] || {}), n = att.oquvchilar.filter(o => o.am).length;
+  if (b.dataset.k === att.sana + '|' + items.length) return;
+  b.dataset.k = att.sana + '|' + items.length;
+  b.innerHTML = `<div class="ambar"><span>📸 Rasm yuborgan: <b>${n}</b> / ${att.oquvchilar.length}</span>${items.length ? '<button class="btn" type="button" id="amMapBtn">🗺 Hammasi xaritada</button>' : ''}<a class="small" href="${AM_URL.replace('amaliyot.html', 'ota-ona.html')}" target="_blank" rel="noopener">ota-ona sahifasi</a></div><div class="ammap hide" id="amMapAll"></div>`;
+  const btn = $('#amMapBtn');
+  if (btn) btn.onclick = () => { const m = $('#amMapAll'); m.classList.toggle('hide'); if (!m.classList.contains('hide') && window.amXarita) amXarita(m, items).catch(e => { m.innerHTML = `<p class="small" style="padding:8px">${esc(e.message)}</p>`; }); };
 }
 function tgCfg() { return LS.get('tg', { token: '', chat: '' }); }
 $('#tgBtn').onclick = async () => {
@@ -3043,4 +3062,5 @@ if (TOKEN && API) start(); else showLogin();
 </html>
 <script src="fanlar.js?v=20261122b"></script>
 <script src="parol.js"></script>
+<script src="am-xarita.js?v=20261212"></script>
 <script src="raqamlar.js?v=20261211"></script>

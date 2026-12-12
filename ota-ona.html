@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ota-ona nazorati — amaliyot</title>
+<meta name="theme-color" content="#5b4cf0">
+<style>
+  :root { --pri:#5b4cf0; --pri-soft:#eeecfe; --bg:#f4f5fb; --card:#fff; --ink:#1b1d2e; --mut:#6b6f86; --line:#e3e5ef; --grn:#12955a; --grn-soft:#e3f6ec; --no:#d43a3a; --no-soft:#fdeaea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:720px; margin:0 auto; padding:18px 14px 40px; }
+  .card { background:var(--card); border-radius:18px; padding:18px; box-shadow:0 4px 18px rgba(20,22,60,.07); margin-bottom:14px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 10px; }
+  .mut { color:var(--mut); font-size:13px; }
+  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--mut); }
+  input { width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); font:inherit; background:#fff; }
+  input:focus { outline:none; border-color:var(--pri); }
+  .btn { display:block; width:100%; padding:14px; border:0; border-radius:14px; font:600 16px system-ui,sans-serif; cursor:pointer; margin-top:14px; background:var(--pri); color:#fff; }
+  .btn:disabled { opacity:.5; }
+  .err { color:var(--no); font-size:14px; margin-top:10px; min-height:1em; }
+  .ok { background:var(--grn-soft); color:var(--grn); border-radius:12px; padding:10px 12px; font-size:14px; margin-top:10px; }
+  .bad { background:var(--no-soft); color:var(--no); border-radius:12px; padding:10px 12px; font-size:14px; margin-top:10px; }
+  #map { width:100%; height:380px; border-radius:14px; overflow:hidden; background:var(--bg); }
+  .hide { display:none !important; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .link { background:none; border:0; color:var(--pri); font:inherit; font-size:13px; cursor:pointer; padding:0; }
+  .gal { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .gal figure { margin:0; font-size:12px; line-height:1.35; }
+  .gal img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; cursor:zoom-in; display:block; margin-bottom:4px; }
+  .gal a { color:var(--pri); }
+  #view { position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.85); display:grid; place-items:center; padding:12px; color:#fff; }
+  #view img { max-width:100%; max-height:100%; border-radius:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="loginBox">
+    <h1>👨‍👩‍👦 Ota-ona nazorati</h1>
+    <p class="mut">Farzandingiz amaliyot joyidan yuborgan rasmlar va joylashuv xaritada. Login va parolni guruh rahbari bergan.</p>
+    <form id="lf">
+      <label>Login</label><input type="text" id="lg" autocomplete="username" autocapitalize="off" placeholder="masalan: ota0525-07" required>
+      <label>Parol</label><input type="password" id="pw" autocomplete="current-password" required>
+      <button class="btn" id="lb">Kirish</button>
+      <div class="err" id="le"></div>
+    </form>
+  </div>
+
+  <div class="hide" id="main">
+    <div class="card">
+      <div class="top"><div><h1 id="nm"></h1><div class="mut" id="sub"></div></div><button class="link" id="out">Chiqish</button></div>
+      <div id="today"></div>
+    </div>
+    <div class="card">
+      <h2>🗺 Xaritada</h2>
+      <div id="map"></div>
+      <p class="mut" style="margin:8px 0 0">Belgini bossangiz rasm va vaqt chiqadi. Rasmni bossangiz — kattaroq.</p>
+    </div>
+    <div class="card">
+      <h2>📸 Rasmlar</h2>
+      <div class="gal" id="gal"></div>
+    </div>
+  </div>
+</div>
+<script src="am-xarita.js?v=20261212"></script>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxEa3ESFb2i-PDxujZPGA_wvAoi2TPZ_XWVVrX50rZMfKZmGk2xBrdbQWnSA0o57nL4/exec';
+const $ = s => document.querySelector(s);
+const LS = { get(k, d) { try { const v = localStorage.getItem('ota_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem('ota_' + k, JSON.stringify(v)); } catch (e) {} },
+             del(k) { try { localStorage.removeItem('ota_' + k); } catch (e) {} } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const okThumb = t => /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(String(t || ''));
+async function api(action, data) {
+  let j;
+  try { const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action }, data)) }); j = JSON.parse(await r.text()); }
+  catch (e) { throw new Error("Server bilan bog'lanib bo'lmadi — internetni tekshiring"); }
+  if (!j.ok) throw new Error(j.error || 'Xatolik');
+  return j;
+}
+function foto(row) {
+  const v = document.createElement('div'); v.id = 'view'; v.textContent = 'Yuklanmoqda…'; v.onclick = () => v.remove(); document.body.appendChild(v);
+  api('amOtaFoto', Object.assign({ row }, LS.get('cred', {}))).then(j => {
+    if (!document.body.contains(v)) return;
+    v.textContent = '';
+    if (okThumb(j.foto)) { const im = document.createElement('img'); im.src = j.foto; v.appendChild(im); }
+  }).catch(e => { v.textContent = e.message; });
+}
+document.addEventListener('click', e => { const im = e.target.closest && e.target.closest('img[data-amrow]'); if (im) { e.preventDefault(); e.stopPropagation(); foto(im.dataset.amrow); } }, true);
+
+async function kir(login, parol) {
+  const j = await api('amOta', { login, parol });
+  LS.set('cred', { login, parol });
+  $('#loginBox').classList.add('hide'); $('#main').classList.remove('hide');
+  $('#nm').textContent = j.name;
+  $('#sub').textContent = (j.guruh ? j.guruh + ' guruh' : '') + (j.korxona ? ' · amaliyot joyi: ' + j.korxona : '');
+  const it = j.items || [], bug = it.filter(x => x.sana === j.bugun);
+  $('#today').innerHTML = bug.length ? `<div class="ok">✅ Bugun amaliyot joyidan rasm yuborgan: ${bug.map(x => esc(x.vaqt.split(' ')[1] || x.vaqt)).join(', ')}</div>`
+                                     : `<div class="bad">Bugun hali rasm yubormagan.</div>`;
+  $('#gal').innerHTML = it.length ? it.map(x => `<figure>${okThumb(x.thumb) ? `<img src="${x.thumb}" data-amrow="${esc(x.row)}" alt="">` : ''}<b>${esc(x.vaqt)}</b><br>🏭 ${esc(x.korxona)}<br><a href="${amYandexHavola(x)}" target="_blank" rel="noopener">📍 ${esc(String(x.manzil || 'Yandex xaritada').split(',').slice(0, 3).join(','))}</a></figure>`).join('')
+                                  : '<p class="mut">Hali rasm yuborilmagan.</p>';
+  try { await amXarita($('#map'), it, foto); } catch (e) { $('#map').innerHTML = `<p class="mut" style="padding:12px">${esc(e.message)}</p>`; }
+}
+$('#lf').onsubmit = async e => {
+  e.preventDefault(); $('#le').textContent = ''; $('#lb').disabled = true; $('#lb').textContent = 'Tekshirilmoqda…';
+  try { await kir($('#lg').value.trim(), $('#pw').value.trim()); } catch (x) { $('#le').textContent = x.message; }
+  $('#lb').disabled = false; $('#lb').textContent = 'Kirish';
+};
+$('#out').onclick = () => { LS.del('cred'); location.reload(); };
+(async () => { const c = LS.get('cred', null); if (c) { try { await kir(c.login, c.parol); } catch (e) { LS.del('cred'); $('#le').textContent = e.message; } } })();
+</script>
+</body>
+</html>
