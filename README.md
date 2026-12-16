@@ -33,6 +33,8 @@ Sayt: https://quvonchbek99.github.io/davomat/ · Backend: Google Apps Script "Da
 
 - **👨‍👩‍👦 Ota-ona nazorati va Yandex xarita (12.12.2026).** `ota-ona.html` — ota-ona o'z login/paroli bilan (Amaliyot login varag'i, H–I ustunlar) kiradi va faqat o'z farzandining amaliyot rasmlarini, vaqti va joyini Yandex xaritasida ko'radi. O'qituvchi sahifasida: amaliyot kartasi tepasida «🗺 Hammasi xaritada», profil oynasida o'quvchining nuqtalari xaritada (`am-xarita.js`). Himoya: login bo'yicha 10 daqiqada 8 xato urinishdan keyin blok, kuniga 10 tadan ortiq yozuv qabul qilinmaydi, rasm formati serverda tekshiriladi.
 
+- **⚡ Jonli davomat, filtr, 🎡 charxpalak va avto-baho (17.12.2026).** «⚡ Jonli»: kelmagan / sababli o'quvchi pastga tushadi, kelgan «Kelganlar»ga chiqadi. Filtr tugmalari sonlari bilan. «🎡 Charxpalak» kelgan, lekin o'qituvchi hali baholamaganlardan tasodifiy bittasini tanlaydi; tanlangan shu darsda qaytmaydi. «Avto-baho»: kelgan, baholanmagan o'quvchiga saqlashda odatdagi bahosi qo'yiladi («5» → 5, «4» → 4, qolganlar va bahosizlar → 3); saqlashdan oldin kartada ko'rinadi, «✕» bilan olib tashlanadi. 05-25 (guruh rahbari) paralarida avto-baho yo'q.
+
 ### Apps Script'ni yangilash (yetakchi/izoh, o'quvchi qo'shish, o'tkazish va o'chirish uchun shart)
 Apps Script'ga `qoshimcha.gs` joylangan va `doPost` ga `qoshimcha_(a, req)` chaqiruvi kiritilgan (nusxasi: `apps-script/qoshimcha.gs`). Kod o'zgarsa: **Deploy → Manage deployments → New version**.
 

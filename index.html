@@ -455,6 +455,21 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:99px;border:3px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-track{background:transparent}
+#fchips{margin:0 0 10px;padding-top:4px} #fchips .chip{padding:8px 12px} #fchips b{margin-left:3px;opacity:.75;font-variant-numeric:tabular-nums}
+.jsec{display:flex;align-items:center;gap:8px;margin:16px 2px 8px;font-size:13px;font-weight:800;color:var(--muted)}
+.jsec:first-child{margin-top:2px} .jsec i{width:9px;height:9px;border-radius:50%;background:currentColor} .jsec.j1{color:var(--ok)} .jsec.j2{color:var(--no)}
+.btn.tog.on::after{content:"✓"} .btn.tog:not(.on){background:var(--bg);color:var(--muted)}
+.grades button.avto,.grades button.on.avto{background:var(--pri-soft);color:var(--pri);box-shadow:inset 0 0 0 1.5px var(--pri)}
+.avx{height:38px;padding:0 10px;border-radius:10px;background:var(--pri-soft);color:var(--pri);font-weight:700;font-size:12px}
+#charx{position:fixed;inset:0;z-index:62;background:rgba(10,12,30,.72);display:grid;place-items:center;padding:12px;overflow:auto}
+.cxbox{width:100%;max-width:520px;background:var(--card);border-radius:24px;padding:16px;text-align:center;box-shadow:var(--shadow)}
+.cxtop{display:flex;align-items:center;gap:10px;text-align:left} .cxtop h1{margin:0;font-size:18px;font-weight:800} .cxtop .iconbtn{margin-left:auto;background:var(--bg)}
+.cxw{position:relative;width:min(100%,56vh);aspect-ratio:1;margin:18px auto 14px}
+#cxWheel{width:100%;height:100%;display:block;border-radius:50%}
+.cxw::before{content:"";position:absolute;z-index:1;top:-9px;left:50%;margin-left:-13px;border:13px solid transparent;border-top:24px solid var(--ink);border-bottom:0}
+#cxRes .cxn{font-size:24px;font-weight:800;line-height:1.2;margin:4px 0 12px;overflow-wrap:anywhere}
+.cxg{display:flex;gap:8px} .cxg button{flex:1;height:54px;border-radius:14px;background:var(--pri-soft);color:var(--pri);font-size:22px;font-weight:800}
+#cxEmpty{color:var(--muted);margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
 .amrow{display:flex;gap:10px;align-items:center;margin:8px 0 2px;padding:8px;border-radius:12px;background:var(--grn-soft, #e3f6ec);font-size:13px;line-height:1.35}
 .amrow img{width:56px;height:56px;object-fit:cover;border-radius:10px;cursor:zoom-in;flex:none}
@@ -533,6 +548,9 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
     </div>
     <div class="tools">
       <button class="btn btn-ghost" id="allHere">Hammasi keldi</button>
+      <button class="btn btn-ghost tog" id="jonliBtn" title="Yo'qlar pastga tushadi, kelganlar oldinga chiqadi">⚡ Jonli</button>
+      <button class="btn btn-ghost t-pur" id="charxBtn">🎡 Charxpalak</button>
+      <button class="btn btn-ghost tog" id="avtoBtn" title="Kelgan, lekin baholanmagan o'quvchiga odatdagi bahosi qo'yiladi">Avto-baho</button>
       <button class="btn btn-ghost t-pri" id="yilBtn">📊 Yillik</button>
       <button class="btn btn-ghost hide t-pur" id="fotoBtn">📷 Guruh rasmi</button>
       <input type="file" id="fotoInp" accept="image/*" class="hide">
@@ -563,6 +581,7 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
       <span><i style="background:var(--sab)"></i>S sababli</span><span><i style="background:var(--late)"></i>K kechikdi</span>
       <span><i style="background:var(--daf)"></i>daftar yo'q</span>
     </div>
+    <div class="chips" id="fchips"></div>
     <div id="stuList"></div>
   </div>
   <div class="foot"><div class="footin">
@@ -570,6 +589,17 @@ nav.tabs{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filt
     <button class="btn btn-pri" id="saveBtn">Saqlash</button>
   </div></div>
 </section>
+
+<div id="charx" class="hide" role="dialog" aria-modal="true" aria-label="Baholash charxpalagi"><div class="cxbox">
+  <div class="cxtop"><div><h1>🎡 Kim javob beradi?</h1><div class="small" id="cxInfo"></div></div><button class="iconbtn" id="cxX" aria-label="Yopish">✕</button></div>
+  <div class="cxw"><canvas id="cxWheel" width="960" height="960"></canvas></div>
+  <p id="cxEmpty" class="hide"></p>
+  <div id="cxRes" class="hide" aria-live="polite"><div class="cxn" id="cxName"></div>
+    <div class="cxg"><button data-cb="2">2</button><button data-cb="3">3</button><button data-cb="4">4</button><button data-cb="5">5</button></div>
+    <button class="btn btn-ghost btn-block" id="cxSkip" style="margin-top:8px">O'tkazib yuborish</button></div>
+  <button class="btn btn-pri btn-block" id="cxSpin">Aylantirish</button>
+  <button class="btn btn-ghost btn-block hide" id="cxReset" style="margin-top:8px">Tanlanganlarni qaytarish</button>
+</div></div>
 
 <div id="metaM" class="hide" style="position:fixed;inset:0;z-index:60;background:rgba(10,12,30,.45);display:grid;place-items:center;padding:16px">
   <form class="lcard" style="max-width:400px;width:100%;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto">
@@ -952,7 +982,7 @@ async function openAtt(g, date) {
   $('#attTitle').textContent = KUNLIK[g] && amaliyotKuni(date) ? g.split(' ')[0] + ' guruh · Amaliyot' : g + ' guruh';
   $('#attSub').textContent = human(date) + ' · ' + (weekType(date) === 'toq' ? 'toq' : 'juft') + ' hafta';
   $('#attSheet').href = gi.url || '#';
-  $('#counts').innerHTML = ''; $('#search').value = '';
+  $('#counts').innerHTML = ''; $('#search').value = ''; fchip = ''; $('#fchips').innerHTML = ''; $('#avtoBtn').classList.toggle('hide', !!KUNLIK[g]);
   $('#tgSend').classList.toggle('hide', !KUNLIK[g]);
   $('#fotoBtn').classList.toggle('hide', !KUNLIK[g]);
   $('#p3Btn').classList.toggle('hide', !KUNLIK[g] || amaliyotKuni(date));
@@ -963,10 +993,13 @@ async function openAtt(g, date) {
     att = { guruh: g, sana: date, oquvchilar: list.map(o => Object.assign({}, o)), dirty: false, touched: false, cache: fromCache };
     const pend = LS.get('pending', []).find(x => x.group === g && x.date === date);
     if (pend) { pend.marks.forEach(m => { const o = att.oquvchilar.find(x => x.r === m.r); if (o) Object.assign(o, { s: m.s, b: m.b, d: m.d }); }); }
+    // Avto-baho belgilari; avval saqlangan (atayin bahosiz qoldirilgan) o'quvchiga avto-baho qo'yilmaydi
+    const avb = LS.get('avb|' + g + '|' + date, {});
+    att.oquvchilar.forEach(o => { o.av = avb[o.r] || ''; o.es = keldiMi(o) && !o.b; });
     // Avto-saqlangan qoralama (Saqlash bosilmay chiqib ketilgan bo'lsa) — hamma narsadan ustun
     const draft = LS.get('draft|' + g + '|' + date, null);
     if (draft) {
-      att.oquvchilar.forEach(o => { const m = draft[o.r]; if (m) Object.assign(o, { s: m.s || '', b: m.b || '', d: !!m.d }); });
+      att.oquvchilar.forEach(o => { const m = draft[o.r]; if (m) Object.assign(o, { s: m.s || '', b: m.b || '', d: !!m.d, na: !!m.na }); });
       att.dirty = true; att.touched = true;
       if (!draftShown) { draftShown = true; toast("Saqlanmagan qoralama tiklandi — tekshirib «Saqlash»ni bosing", 3500); }
     }
@@ -1001,22 +1034,51 @@ function closeAtt() {
 // Avto-saqlash: har bir bosishda belgilar shu qurilmaga yoziladi (Saqlash bosilmasa ham yo'qolmaydi)
 function saveDraft() {
   if (!att) return;
-  const d = {}; att.oquvchilar.forEach(o => { if (o.s || o.b || o.d) d[o.r] = { s: o.s, b: o.b, d: !!o.d }; });
+  const d = {}; att.oquvchilar.forEach(o => { if (o.s || o.b || o.d) d[o.r] = { s: o.s, b: o.b, d: !!o.d, na: !!o.na }; });
   if (Object.keys(d).length) LS.set('draft|' + att.guruh + '|' + att.sana, d); else LS.del('draft|' + att.guruh + '|' + att.sana);
 }
 window.addEventListener('pagehide', () => { if (att && att.dirty) saveDraft(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && att && att.dirty) saveDraft(); });
 $('#attBack').onclick = closeAtt;
 
+/* ---------- JONLI TARTIB, FILTR, AVTO-BAHO ---------- */
+let fchip = '';
+const jonli = () => LS.get('jonli', true), avtoOn = () => LS.get('avtobaho', true);
+const keldiMi = o => o.s === '+' || o.s === 'k', yoqMi = o => o.s === '-' || o.s === 's';
+const isAv = o => !!o.b && !!o.av && Number(o.av) === Number(o.b);      // saqlangan bahoni avto-baho qo'yganmi
+const bahosiz = o => keldiMi(o) && (!o.b || isAv(o));                   // o'qituvchi o'zi hali baholamagan
+const jGr = o => keldiMi(o) ? 1 : yoqMi(o) ? 2 : 0;
+// Kelgan, lekin baholanmagan o'quvchiga odatdagi bahosi: «5» → 5, «4» → 4, qolganlarga 3. O'rtachalar yuklanmagan bo'lsa — qo'yilmaydi.
+function avtoB(o) {
+  if (!avtoOn() || !att || KUNLIK[att.guruh] || !STAT[att.guruh] || !keldiMi(o) || o.b || o.na || o.es) return '';
+  return Math.max(3, lvl(STAT[att.guruh][norm(o.name)]) || 3);
+}
+const FCH = [['', 'Hammasi', () => true], ['e', 'Belgilanmagan', o => !o.s], ['keldi', 'Kelgan', keldiMi], ['yoq', "Yo'q", yoqMi], ['k', 'Kechikkan', o => o.s === 'k'], ['nb', 'Baholanmagan', bahosiz]];
+function chipsDraw() {
+  const B = $('#fchips'), x = B.scrollLeft;
+  B.innerHTML = FCH.map(([k, t, fn]) => `<button class="chip ${fchip === k ? 'on' : ''}" data-fc="${k}" aria-pressed="${fchip === k}">${t} <b>${att.oquvchilar.filter(fn).length}</b></button>`).join('');
+  B.scrollLeft = x;
+  [['#jonliBtn', jonli()], ['#avtoBtn', avtoOn()]].forEach(([s, on]) => { $(s).classList.toggle('on', on); $(s).setAttribute('aria-pressed', on); });
+}
+$('#fchips').onclick = e => { const b = e.target.closest('[data-fc]'); if (b && att) { fchip = b.dataset.fc; drawAtt(); } };
+$('#jonliBtn').onclick = () => { LS.set('jonli', !jonli()); if (att) drawAtt(); };
+$('#avtoBtn').onclick = () => { LS.set('avtobaho', !avtoOn()); if (att) drawAtt(); };
+
 function drawAtt() {
   const q = $('#search').value.trim().toLowerCase(), f = $('#filt').value;
-  $('#stuList').innerHTML = att.oquvchilar.map((o, i) => {
+  const box = $('#stuList'), J = jonli(), was = {};
+  const anim = J && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (anim) box.querySelectorAll('.stu').forEach(c => { was[c.dataset.i] = c.getBoundingClientRect().top; });
+  const fn = (FCH.find(x => x[0] === fchip) || FCH[0])[2];
+  const cards = att.oquvchilar.map((o, i) => {
+    if (!fn(o)) return '';
     if (q && !o.name.toLowerCase().includes(q)) return '';
     const parts = o.name.split(' ');
     const cls = { '+': 's-plus', '-': 's-minus', 's': 's-s', 'k': 's-k' }[o.s] || '';
     const canD = o.s === '+' || o.s === 'k';
     const st = (STAT[att.guruh] || {})[norm(o.name)], m = (META[att.guruh] || {})[o.r] || {}, L = lvl(st), risk = isRisk(st);
     if (f === 'risk' && !risk) return ''; if (/^l\d$/.test(f) && L !== +f[1]) return ''; if (f === 'rol' && !m.rol) return ''; if (f === 'izoh' && !m.izoh) return '';
+    const ab = avtoB(o), av = ab || (isAv(o) ? Number(o.b) : 0);
     const tags = [
       m.rol === 'yetakchi' ? '<span class="tag rol">👑 Guruh yetakchisi</span>' : m.rol === 'sardor' ? '<span class="tag rol">⭐ Sardor</span>' : '',
       L ? `<span class="tag l${L}">«${L}» · o'rt. ${st.ortacha}</span>` : '',
@@ -1027,11 +1089,24 @@ function drawAtt() {
       ${tags ? `<div class="tags">${tags}</div>` : ''}${m.izoh ? `<div class="izoh">💬 ${esc(m.izoh)}</div>` : ''}${amCardHtml(o)}
       <div class="row2">
         <div class="seg">${[['+', '+'], ['-', '−'], ['s', 'S'], ['k', 'K']].map(([v, t]) => `<button data-s="${v}" class="${o.s === v ? 'on' : ''}">${t}</button>`).join('')}</div>
-        <div class="grades">${[2, 3, 4, 5].map(b => `<button data-b="${b}" class="${Number(o.b) === b ? 'on' : ''}" ${o.s === '-' || o.s === 's' ? 'disabled style="opacity:.35"' : ''}>${b}</button>`).join('')}</div>
+        <div class="grades">${[2, 3, 4, 5].map(b => `<button data-b="${b}" class="${Number(o.b) === b ? 'on' : ''}${av === b ? ' avto' : ''}" ${o.s === '-' || o.s === 's' ? 'disabled style="opacity:.35"' : ''}>${b}</button>`).join('')}</div>${av ? `<button class="avx" data-na title="Avto-bahoni olib tashlash">avto ${av} ✕</button>` : ''}
         <button class="dbtn ${o.d ? 'on' : ''}" data-d ${canD ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>${o.d ? '<path d="M3 3l18 18" stroke-width="2.4"/>' : ''}</svg>Daftar yo'q</button>
         ${KUNLIK[att.guruh] ? (amaliyotKuni(att.sana) ? `<button class="dbtn qf ${o.f ? 'on' : ''}" data-ph ${o.busy ? 'disabled' : ''} style="${o.ph ? 'background:var(--grn-soft);color:var(--grn)' : ''}">${o.busy ? '⏳ Aniqlanmoqda…' : o.ph ? '✅ Odam aniqlandi' : o.f ? '❌ Odam yo\'q — qayta' : '📷 Foto yuklash'}</button>` : `<button class="dbtn qf ${o.f ? 'on' : ''}" data-f ${canD ? '' : 'disabled'}>👕 Forma yo'q</button><button class="dbtn qf ${o.q ? 'on' : ''}" data-q ${canD ? '' : 'disabled'}>✏️ O'quv quroli yo'q</button>`) : ''}
       </div></div>`;
-  }).join('');
+  });
+  if (J) {
+    box.innerHTML = ['Belgilanmagan', 'Kelganlar', "Yo'qlar"].map((t, k) => {
+      const L = cards.filter((h, i) => h && jGr(att.oquvchilar[i]) === k);
+      return L.length ? `<div class="jsec j${k}"><i></i>${t} · ${L.length}</div>` + L.join('') : '';
+    }).join('');
+  } else box.innerHTML = cards.join('');
+  if (!box.innerHTML) box.innerHTML = '<div class="empty">Bu filtrda o\'quvchi yo\'q</div>';
+  if (anim) box.querySelectorAll('.stu').forEach(c => {
+    const y = was[c.dataset.i]; if (y === undefined) return;
+    const dy = y - c.getBoundingClientRect().top; if (Math.abs(dy) < 2) return;
+    c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  });
+  chipsDraw();
   amBarDraw();
   counts();
 }
@@ -1045,8 +1120,11 @@ $('#stuList').addEventListener('click', e => {
     o.s = o.s === b.dataset.s ? '' : b.dataset.s;
     if (o.s === '-' || o.s === 's') { o.b = ''; o.d = false; }
     if (o.s === '') o.d = false;
+  } else if (b.dataset.na !== undefined) {
+    o.na = true; if (isAv(o)) o.b = ''; avUnut(o);
   } else if (b.dataset.b !== undefined) {
-    o.b = Number(o.b) === +b.dataset.b ? '' : +b.dataset.b;
+    if (isAv(o) && Number(o.b) === +b.dataset.b) avUnut(o);      // avto-bahoni tasdiqlash
+    else { o.b = Number(o.b) === +b.dataset.b ? '' : +b.dataset.b; avUnut(o); if (!o.b) o.na = true; }
     if (!o.s) o.s = '+';
   } else if (b.dataset.d !== undefined) {
     o.d = !o.d; if (!o.s) o.s = '+';
@@ -1061,6 +1139,70 @@ $('#stuList').addEventListener('click', e => {
   saveDraft();
   drawAtt();
 });
+function avUnut(o) {   // endi bu baho o'qituvchiniki — avto belgisi olinadi
+  o.av = ''; const k = 'avb|' + att.guruh + '|' + att.sana, m = LS.get(k, {});
+  if (m[o.r]) { delete m[o.r]; LS.set(k, m); }
+}
+
+/* ---------- 🎡 BAHOLASH CHARXPALAGI ---------- */
+let cxCur = null, cxShown = [], cxRot = 0, cxT = null;
+const cxKey = () => 'cx|' + att.guruh + '|' + att.sana;
+const cxPool = () => { const u = LS.get(cxKey(), {}); return att.oquvchilar.filter(o => bahosiz(o) && !u[o.r]); };
+function cxChiz() {
+  cxShown = cxPool();
+  const cv = $('#cxWheel'), x = cv.getContext('2d'), R = cv.width / 2, n = cxShown.length, A = 2 * Math.PI / (n || 1);
+  const C = ['#4338ca', '#b45309', '#047857', '#be185d', '#1d4ed8', '#7e22ce'];
+  x.clearRect(0, 0, cv.width, cv.height); x.save(); x.translate(R, R); x.textBaseline = 'middle'; x.textAlign = 'right';
+  if (!n) { x.fillStyle = '#8b90a8'; x.beginPath(); x.arc(0, 0, R, 0, 7); x.globalAlpha = .25; x.fill(); }
+  const fs = Math.max(20, Math.min(40, A * R * .5));
+  cxShown.forEach((o, i) => {
+    const a = i * A - Math.PI / 2; let k = i % C.length; if (i === n - 1 && n > 1 && k === 0) k = 2;
+    x.fillStyle = C[k]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, a, a + A); x.closePath(); x.fill();
+    x.save(); x.rotate(a + A / 2); x.fillStyle = '#fff'; x.font = `700 ${fs}px Manrope, system-ui, sans-serif`;
+    const [f, i2] = o.name.split(' '); x.fillText(f + (i2 ? ' ' + i2[0] + '.' : ''), R - 26, 0, R * .72); x.restore();
+  });
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, R * .09, 0, 7); x.fill(); x.restore();
+  cv.style.transition = 'none'; cxRot = 0; cv.style.transform = 'rotate(0deg)';
+}
+function cxYangila() {
+  cxCur = null; cxChiz();
+  const n = cxShown.length, u = Object.keys(LS.get(cxKey(), {})).length, kel = att.oquvchilar.some(keldiMi);
+  const qayt = att.oquvchilar.some(o => bahosiz(o) && LS.get(cxKey(), {})[o.r]);
+  $('#cxInfo').textContent = `${n} o'quvchi navbatda` + (u ? ` · ${u} tasi chiqdi` : '');
+  $('#cxRes').classList.add('hide'); $('#cxSpin').classList.remove('hide'); $('#cxSpin').disabled = !n; $('#cxSpin').textContent = 'Aylantirish';
+  $('#cxEmpty').classList.toggle('hide', !!n);
+  $('#cxEmpty').textContent = !kel ? "Avval davomat qiling: charxpalakda faqat kelganlar qatnashadi." : "Navbatda hech kim qolmadi.";
+  $('#cxReset').classList.toggle('hide', !qayt || !!n);
+}
+function cxYop() { clearTimeout(cxT); cxCur = null; $('#charx').classList.add('hide'); $('#cxRes').classList.add('hide'); }
+$('#charxBtn').onclick = () => { if (!att) return; $('#charx').classList.remove('hide'); cxYangila(); $('#cxSpin').focus(); };
+$('#cxX').onclick = cxYop;
+$('#charx').addEventListener('click', e => { if (e.target.id === 'charx') cxYop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#charx').classList.contains('hide')) { e.stopImmediatePropagation(); cxYop(); } }, true);
+$('#cxSpin').onclick = () => {
+  if (!att || !cxShown.length) return;
+  const n = cxShown.length, i = Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * n), o = cxShown[i], A = 360 / n;
+  const tez = matchMedia('(prefers-reduced-motion: reduce)').matches, ms = tez ? 0 : 4500, cv = $('#cxWheel');
+  $('#cxSpin').disabled = true; $('#cxSpin').textContent = 'Aylanmoqda…';
+  cxRot = 360 * 6 - (i + .2 + Math.random() * .6) * A;
+  void cv.offsetWidth; cv.style.transition = `transform ${ms}ms cubic-bezier(.12,.7,.1,1)`; cv.style.transform = `rotate(${cxRot}deg)`;
+  cxT = setTimeout(() => {
+    if (!att) return cxYop();
+    cxCur = o.r; $('#cxName').textContent = (o.n ? o.n + '. ' : '') + o.name.split(' ').slice(0, 2).join(' ');
+    $('#cxSpin').classList.add('hide'); $('#cxRes').classList.remove('hide');
+    if (navigator.vibrate) navigator.vibrate(80);
+  }, ms + 100);
+};
+function cxTugat(b) {
+  const o = att && att.oquvchilar.find(x => x.r === cxCur); if (!o) return cxYop();
+  const u = LS.get(cxKey(), {}); u[o.r] = 1; LS.set(cxKey(), u);
+  if (b) { o.b = b; avUnut(o); att.dirty = att.touched = true; saveDraft(); drawAtt(); toast(o.name.split(' ').slice(0, 2).join(' ') + ' — ' + b); }
+  cxYangila();
+}
+$('#cxRes').addEventListener('click', e => { const b = e.target.closest('[data-cb]'); if (b) cxTugat(+b.dataset.cb); });
+$('#cxSkip').onclick = () => cxTugat(0);
+$('#cxReset').onclick = () => { LS.del(cxKey()); cxYangila(); };
+
 $('#search').oninput = () => att && drawAtt();
 $('#filt').onchange = () => att && drawAtt();
 
@@ -1118,7 +1260,7 @@ function stuShift(g, r0) {
     if (!full || !full.startsWith('dv_')) return;
     const k = full.slice(3), p = k.split('|'); if (p[1] !== g) return;
     if (p[0] === 'les') LS.set(k, fixArr(LS.get(k, [])));
-    else if (p[0] === 'draft' || p[0] === 'qf') { const v = fixObj(LS.get(k, {})); if (Object.keys(v).length) LS.set(k, v); else LS.del(k); }
+    else if (p[0] === 'draft' || p[0] === 'qf' || p[0] === 'avb' || p[0] === 'cx') { const v = fixObj(LS.get(k, {})); if (Object.keys(v).length) LS.set(k, v); else LS.del(k); }
     else if (p[0] === 'meta') LS.set(k, fixObj(LS.get(k, {})));
     else if (p[0] === 'stu' || p[0] === 'rep') LS.del(k);
   });
@@ -1414,6 +1556,7 @@ function counts() {
     (c.s ? `<span style="background:var(--sab-soft);color:var(--sab)">S ${c.s}</span>` : '') +
     (c.k ? `<span style="background:var(--late-soft);color:var(--late)">K ${c.k}</span>` : '') +
     (c.d ? `<span style="background:var(--daf-soft);color:var(--daf)">Daftarsiz ${c.d}</span>` : '') +
+    ((n => n ? `<span style="background:var(--pri-soft);color:var(--pri)">Avto-baho ${n}</span>` : '')(att.oquvchilar.filter(o => avtoB(o)).length)) +
     (c.e ? `<span style="background:var(--bg);color:var(--muted)">Belgilanmagan ${c.e}</span>` : '') +
     (c.f ? `<span class="t-org">${amaliyotKuni(att.sana) ? 'Fotosiz' : 'Formasiz'} ${c.f}</span>` : '') +
     (c.q ? `<span class="t-org">Qurolsiz ${c.q}</span>` : '');
@@ -1424,12 +1567,17 @@ $('#saveBtn').onclick = () => {
   if (!att) return;
   const empty = att.oquvchilar.filter(o => !o.s).length;
   if (empty && !confirm(empty + " ta o'quvchi belgilanmagan. Shunday saqlansinmi?")) return;
+  // Avto-baho: kelgan, lekin baholanmaganlarga
+  const avb = {}; let avN = 0;
+  const avYoq = avtoOn() && !KUNLIK[att.guruh] && !STAT[att.guruh] && att.oquvchilar.some(o => keldiMi(o) && !o.b);
+  att.oquvchilar.forEach(o => { const b = avtoB(o); if (b) { o.b = b; o.av = b; avN++; } if (isAv(o)) avb[o.r] = Number(o.b); });
+  LS.set('avb|' + att.guruh + '|' + att.sana, avb);
   // 1) Avval shu qurilmaga darhol saqlanadi, 2) keyin fonda Google Sheets'ga zaxiralanadi
   const job = { id: Date.now(), group: att.guruh, date: att.sana, marks: att.oquvchilar.map(o => ({ r: o.r, s: o.s, b: o.b, d: o.d })) };
   addPending(job);
   LS.set('les|' + att.guruh + '|' + att.sana, att.oquvchilar.map(o => ({ r: o.r, n: o.n, name: o.name, s: o.s, b: o.b, d: o.d })));
   att.dirty = false; LS.del('draft|' + att.guruh + '|' + att.sana);
-  toast("Saqlandi ✓ — Google Sheets'ga fonda yuborilmoqda", 2500);
+  toast("Saqlandi ✓" + (avN ? ` · ${avN} ta avto-baho` : avYoq ? " · avto-baho qo'yilmadi (o'rtacha baholar yuklanmagan)" : '') + " — Google Sheets'ga fonda yuborilmoqda", avN || avYoq ? 4000 : 2500);
   if (KUNLIK[att.guruh]) tgYubor(att.guruh, att.sana, att.oquvchilar.map(o => Object.assign({}, o)), att.foto);
   const bd = bildData(att.guruh, att.sana, att.oquvchilar);
   LS.del('overview');
